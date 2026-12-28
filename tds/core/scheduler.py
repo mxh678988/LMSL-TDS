@@ -9,7 +9,7 @@
 在每种状态下的调度决策——正是「易有太极，是生两仪，两仪生四象，四象生八卦」的调度哲学。
 """
 import time
-from typing import Optional, List
+from typing import ClassVar, Optional, List
 
 from ..config import TDSConfig, YANG, YIN, BAGUA_KEEP_STEPS
 from .classifier import BaguaClassifier
@@ -18,7 +18,7 @@ from .storage import TieredStore, Block, Tier
 from .memory import MemoryManager
 from .metrics import Metrics
 from .trace import DecisionTrace, TraceEntry
-from .yang_yin_strategy import YangYinStrategy, YangYinConfig, StrategyMode, StrategyResult
+from .yang_yin_strategy import YangYinStrategy, StrategyMode
 
 
 class PressureState:
@@ -28,7 +28,21 @@ class PressureState:
     HIGH = "high"      # 高压力：跳过调度，交由框架自身
     FROZEN = "frozen"  # 冻结：全部降级到最慢层
 
-    ALL = [LOW, CRITICAL, HIGH, FROZEN]
+    ALL: ClassVar[tuple] = (LOW, CRITICAL, HIGH, FROZEN)
+
+
+class PressureSource:
+    """显存快照的可用性，与四象档位正交。
+
+    四象只能表达"水位多高"，表达不了"水位根本没读到"。把后者硬塞进 LOW，
+    就是"读不到显存 = 零压力 = 预取全开"，压力保护被静默关掉；塞进 CRITICAL
+    又会让报表把未知当成真水位。故单开一维：档位归调度，可用性归报表与轨迹。
+    """
+
+    MEASURED = "measured"        # 真读到了
+    UNAVAILABLE = "unavailable"  # 有探测但读不到（适配器 ok=False / 总容量 0）
+    ABSENT = "absent"            # 没传快照（守卫关闭或调用方未给）
+    ALL: ClassVar[tuple] = (MEASURED, UNAVAILABLE, ABSENT)
 
 
 class Scheduler:
@@ -39,9 +53,10 @@ class Scheduler:
         self.adapter = adapter
         self.classifier = BaguaClassifier()
         self.planner = Planner(self.cfg)
-        self.store = TieredStore()
+        self.store = TieredStore(self.cfg)
         self.memory = MemoryManager(self.cfg)
         self.metrics = Metrics()
+        self._ssd_warned = False   # SSD 无真实落盘能力只提示一次
         self.trace = DecisionTrace(getattr(self.cfg, "trace_maxlen", 200))
         self.step = 0
         # 两仪：阴阳策略层（默认配置，可经 YangYinConfig 定制）
@@ -63,17 +78,52 @@ class Scheduler:
         return YANG if distance <= ks else YIN
 
     # ---- 四象压力策略 ----
+    def pressure_source(self, state) -> str:
+        """显存快照的可用性：measured / unavailable / absent（见 ``PressureSource``）。"""
+        if state is None:
+            return PressureSource.ABSENT
+        if not getattr(state, "ok", True):
+            return PressureSource.UNAVAILABLE
+        total = getattr(state, "total_mb", None)
+        if total is None:
+            # 鸭子类型快照（只提供 usage_ratio 的桩）：按已实测处理，兼容历史调用方
+            return PressureSource.MEASURED
+        if int(total) <= 0:
+            # 声称读到了却给出总容量 0：自相矛盾，按不可用处理（不许假成功）
+            return PressureSource.UNAVAILABLE
+        return PressureSource.MEASURED
+
     def pressure_state(self, state) -> str:
-        """根据显存水位返回四象状态。"""
-        if not state or state.total_mb == 0:
-            return PressureState.LOW  # 无数据时默认宽松
+        """根据显存水位返回四象状态。
+
+        可用性与档位分开判（见 ``pressure_source``）：
+          - ABSENT（未传快照）：维持历史缺省"宽松"，对应守卫关闭/调用方未给，
+            属显式不做压力限制，不是假数据；
+          - UNAVAILABLE（有探测但读不到）：返回 CRITICAL（hold：保活不预取）。
+            此前这两种情形合并落 LOW，等于"读不到显存 = 零压力 = 预取全开"，
+            压力保护被静默关掉。取保守档既不放纵预取加剧 OOM，也不像 HIGH
+            那样禁掉必要上载。该档位不代表真有水位，判读须配合 pressure_source。
+        """
+        source = self.pressure_source(state)
+        if source == PressureSource.ABSENT:
+            return PressureState.LOW
+        if source == PressureSource.UNAVAILABLE:
+            return PressureState.CRITICAL
         ratio = state.usage_ratio
-        if ratio >= self.cfg.frozen_ratio:
+        pr = float(self.cfg.pressure_ratio)
+        fr = float(self.cfg.frozen_ratio)
+        # 阈值顺序自愈：frozen 配得比 pressure 还低时夹回，否则 FROZEN 会抢在
+        # HIGH 前面命中，"跳过调度"被误升级成"整层卸载"。
+        if fr < pr:
+            fr = pr
+        if ratio >= fr:
             return PressureState.FROZEN
-        if ratio >= self.cfg.pressure_ratio:
+        if ratio >= pr:
             return PressureState.HIGH
-        # 临界：接近但未达压力阈值
-        if ratio >= 0.85:
+        # 临界：接近但未达压力阈值。上限必须跟随 pressure_ratio，
+        # 否则 pressure_ratio < 0.85 时 CRITICAL 变成永不命中的死状态。
+        critical_ratio = min(0.85, pr)
+        if ratio >= critical_ratio:
             return PressureState.CRITICAL
         return PressureState.LOW
 
@@ -109,7 +159,9 @@ class Scheduler:
     # ---- 计划生成 ----
     def plan(self, profile, blocks=None, vram_state=None):
         """八卦（域阈值）× 四象（压力）→ 计划 → 阴阳增强。"""
-        pressure = self.pressure_state(vram_state) if vram_state is not None else PressureState.LOW
+        # 压力判据唯一入口：None 由 pressure_source 归为 ABSENT（宽松），
+        # 不再用三元表达式另立一套缺省，避免"未传快照"与"读不到"被混为一谈。
+        pressure = self.pressure_state(vram_state)
         plan = self.planner.plan(
             profile,
             blocks=blocks,
@@ -196,12 +248,37 @@ class Scheduler:
         if need <= 0:
             return 0
 
+        evicted, freed = self._offload_to_free(need, "action.lru_evict")
+        if evicted:
+            self.metrics.record("lru_evict_count", evicted)
+            self.metrics.record("lru_evict_mb", freed)
+        return evicted
+
+    def _offload_to_free(self, need_mb: float, action_key: str):
+        """按 LRU 淘汰 VRAM 非 pinned 块，直到释放量 >= need_mb。
+
+        两个调用方（计划上载腾挪 / 高压水位兜底）只在「目标量怎么算」和
+        「计数键叫什么」上不同，淘汰循环本身必须只有一份实现——否则改一处
+        忘另一处，就会出现两种口径的账本（本项目已在别处吃过这个亏）。
+
+        Returns:
+            ``(淘汰块数, 实际释放 MB)``；无搬移能力时返回 ``(0, 0.0)`` 并记
+            ``adapter.no_offload``；单块卸载失败记 ``adapter.unload_failed``。
+        """
+        if self.adapter is None or need_mb <= 0:
+            return 0, 0.0
+        if not getattr(self.adapter, "supports_offload", True):
+            # 适配器无块级搬移能力：腾挪不可能成功，直接返回并如实记账，
+            # 不进入"逐个尝试 unload 全部失败"的空转路径。
+            self.metrics.record("adapter.no_offload", 1)
+            return 0, 0.0
+
         candidates = [b for b in self.store.blocks_in(Tier.VRAM) if not b.pinned]
         candidates.sort(key=lambda b: (b.last_used_step, b.id))  # 最久未用在前
         freed = 0.0
         evicted = 0
         for b in candidates:
-            if freed >= need:
+            if freed >= need_mb:
                 break
             try:
                 ok = self.adapter.unload(b.id)
@@ -211,11 +288,11 @@ class Scheduler:
                 self.store.evict(b.id)
                 freed += max(b.size_mb, 1.0)
                 evicted += 1
-                self.metrics.record("action.lru_evict", 1)
-        if evicted:
-            self.metrics.record("lru_evict_count", evicted)
-            self.metrics.record("lru_evict_mb", freed)
-        return evicted
+                self.metrics.record(action_key, 1)
+            else:
+                # 与 apply 的 demote/evict 分支同一口径：失败必记账。
+                self.metrics.record("adapter.unload_failed", 1)
+        return evicted, freed
 
     # ---- 高压水位 LRU 兜底（问题4）：无 demote 候选时不因收缩空转 OOM ----
     def _lru_backstop(self, state) -> int:
@@ -233,22 +310,7 @@ class Scheduler:
         if state.used_mb <= target_mb:
             return 0
         need = state.used_mb - target_mb
-        candidates = [b for b in self.store.blocks_in(Tier.VRAM) if not b.pinned]
-        candidates.sort(key=lambda b: (b.last_used_step, b.id))  # 最久未用在前
-        freed = 0.0
-        evicted = 0
-        for b in candidates:
-            if freed >= need:
-                break
-            try:
-                ok = self.adapter.unload(b.id)
-            except Exception:
-                ok = False
-            if ok:
-                self.store.evict(b.id)
-                freed += max(b.size_mb, 1.0)
-                evicted += 1
-                self.metrics.record("action.lru_backstop", 1)
+        evicted, freed = self._offload_to_free(need, "action.lru_backstop")
         if evicted:
             self.metrics.record("lru_backstop_count", evicted)
             self.metrics.record("lru_backstop_mb", freed)
@@ -266,8 +328,11 @@ class Scheduler:
         if self.adapter is None:
             return False
 
+        # pressure_guard=False → state=None → ABSENT → LOW：这是"显式关闭守卫"的
+        # 既定设计（台账 R1）；pressure_guard=True 却读不到显存（ok=False）则不再
+        # 落 LOW，改由 pressure_state 取保守档，避免守卫"开着却等于没开"。
         state = self.adapter.vram_state() if self.cfg.pressure_guard else None
-        pressure = self.pressure_state(state) if state is not None else PressureState.LOW
+        pressure = self.pressure_state(state)
 
         items = list(plan.items)
 
@@ -311,10 +376,17 @@ class Scheduler:
                 if in_vram:
                     self.metrics.hit()
                     self.metrics.record("action.prefetch_hit", 1)
+                elif not getattr(self.adapter, "supports_prefetch", True):
+                    # 适配器不具备层权重预读能力：提前退出，免去无意义调用与假账本。
+                    self.metrics.record("adapter.no_prefetch", 1)
                 else:
-                    self.adapter.prefetch(item.block_id)
+                    ok = self.adapter.prefetch(item.block_id)
                     self.metrics.record("action.prefetch", 1)
-                    if block is not None:
+                    if ok is False:
+                        # 适配器明确拒绝预读：不得把账本记成已在显存，
+                        # 否则后续 VRAM 命中判断会吃掉一次真实加载。
+                        self.metrics.record("adapter.prefetch_failed", 1)
+                    elif block is not None:
                         # 物理已预取到目标层（VRAM）：账本直达，防错位（问题2）
                         self.store.set_tier(item.block_id, Tier.VRAM)
             elif item.action == "pin":
@@ -332,16 +404,29 @@ class Scheduler:
                 self.metrics.record("action.pin", 1)
             elif item.action == "demote":
                 if in_vram:
-                    self.adapter.unload(item.block_id)
-                    self.store.demote(item.block_id)
+                    ok = self.adapter.unload(item.block_id)
+                    if ok is False:
+                        # 回搬被拒：真实显存仍占着，账本不得下移，交回 LRU 兜底。
+                        self.metrics.record("adapter.unload_failed", 1)
+                    else:
+                        self.store.demote(item.block_id)
                     self.metrics.record("action.demote", 1)
                 else:
                     # 非快层直通：无需卸载
                     self.metrics.record("action.demote_skip", 1)
             elif item.action == "evict":
                 if in_vram:
-                    self.adapter.unload(item.block_id)
-                    self.store.evict(item.block_id)
+                    ok = self.adapter.unload(item.block_id)
+                    if ok is False:
+                        # 淘汰被拒：块仍在显存，账本保持 VRAM 以免误判已释放。
+                        self.metrics.record("adapter.unload_failed", 1)
+                    else:
+                        self.store.evict(item.block_id)
+                        # 账面已落到 SSD，但该层暂无真实落盘能力时只记一次，
+                        # 提醒「账面在 SSD」不等于「数据还在」（R-13 名实相符）。
+                        if not self.store.ssd_ready() and not self._ssd_warned:
+                            self._ssd_warned = True
+                            self.metrics.record("tier.ssd_unavailable", 1)
                     self.metrics.record("action.evict", 1)
                 else:
                     self.metrics.record("action.evict_skip", 1)
@@ -421,7 +506,10 @@ class Scheduler:
         # 压力水位唯一来源：显式入参优先，否则取适配器的实时快照（与 apply 保持一致）
         if vram_state is None and self.adapter is not None:
             vram_state = self.adapter.vram_state()
-        pressure = self.pressure_state(vram_state) if vram_state is not None else PressureState.LOW
+        # 压力判据唯一入口：None 由 pressure_source 归为 ABSENT（宽松），
+        # 不再用三元表达式另立一套缺省，避免"未传快照"与"读不到"被混为一谈。
+        pressure = self.pressure_state(vram_state)
+        vram_source = self.pressure_source(vram_state)
         plan = self.plan(profile, blocks=blocks, vram_state=vram_state)
         applied = self.apply(plan)
 
@@ -439,6 +527,9 @@ class Scheduler:
             "primary": profile.primary,
             "scores": dict(profile.scores),
             "pressure": pressure,
+            # 档位之外的诚实标注：unavailable/absent 时 pressure 只是保守档，
+            # 不代表真有水位，报表与面板须看这个字段而不是把档位当真值。
+            "vram_source": vram_source,
             "action": self.pressure_action(pressure, plan.items),
             "plan": plan.summary(),
             "applied": applied,
@@ -457,6 +548,7 @@ class Scheduler:
             applied=applied,
             scores=result["scores"],
             latency_ms=(time.perf_counter() - t0) * 1000.0,
+            note="" if vram_source == PressureSource.MEASURED else f"vram={vram_source}",
             yang_yin_mode=result["yang_yin_mode"],
             yang_yin_reason=result["yang_yin_reason"],
         )

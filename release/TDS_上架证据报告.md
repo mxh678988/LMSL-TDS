@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_827d06d8c4ba11f19063525400393706
-    ReservedCode1: lIcRQkjcHC3QHkW4FP9GaVE/55ftwexhVyDIRlETVuwYMjcok0bEuXainnj028NLEMbOAHZYskptcakZ/gx8P7FTLwmL0DPhTL7ftwaUx3clm0Zg+/Ozkt4SQaXfuE3OUIEt49YoVhdQZjT5J+mKo3ov1mo4tafoZ5EFqFlduRRaxmSRkiSqo1PRUmk=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_827d06d8c4ba11f19063525400393706
-    ReservedCode2: lIcRQkjcHC3QHkW4FP9GaVE/55ftwexhVyDIRlETVuwYMjcok0bEuXainnj028NLEMbOAHZYskptcakZ/gx8P7FTLwmL0DPhTL7ftwaUx3clm0Zg+/Ozkt4SQaXfuE3OUIEt49YoVhdQZjT5J+mKo3ov1mo4tafoZ5EFqFlduRRaxmSRkiSqo1PRUmk=
----
-
 # TDS 性能证据报告 — 上架预备
 
 > 生成时间: 2026-10-10T22:46:01
@@ -60,4 +49,3 @@ AIGC:
 
 ---
 *本报告由 TDS 性能证据收集框架自动生成。*
-*（内容由AI生成，仅供参考）*

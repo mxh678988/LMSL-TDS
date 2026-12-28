@@ -48,4 +48,3 @@
 
 - ON 组原始: bench_out/bench_multi_20261018_082634_budget-auto-fix-on.json
 - OFF 组原始: bench_out/bench_multi_20261018_094420_tds-off-same-auto.json
-*（内容由AI生成，仅供参考）*

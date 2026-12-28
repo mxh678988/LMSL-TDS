@@ -1,6 +1,6 @@
 """预取计划器：预扫描 + Belady 近似排序 + 计划生成。"""
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 from ..config import TDSConfig
 from .storage import Tier
@@ -61,44 +61,54 @@ class Planner:
           - 四象覆盖：frozen→全部 evict；high→不预取；critical→仅保活；low→可预取
         """
         plan = Plan()
-        ks_fn = keep_steps_fn or (lambda _d: 1)
+        items = plan.items
+        append = items.append
+        make = PlanItem
 
         # 1) 系统域（乾坤）永久保护
         if profile is not None and getattr(profile, "primary", None) == "qian":
-            plan.items.append(PlanItem("sys", "pin", Tier.VRAM, priority=1.0))
+            append(make("sys", "pin", Tier.VRAM, 1.0))
 
         if not blocks:
             return plan
 
+        # 循环外求值：压力分支与预取开关在整轮计划里恒定，避免逐块重复属性查找。
+        prefetch_on = pressure == "low" and bool(self.cfg.prefetch_enabled)
+
+        # 2) 压力覆盖：frozen / high / critical 对全部非常驻块是同一动作，
+        #    与逐块判定等价，但可省掉每块的 distance 计算与分支。
+        if pressure == "frozen" or pressure == "high" or pressure == "critical":
+            if pressure == "frozen":
+                evict_action, evict_tier, evict_prio = "evict", Tier.SSD, 0.0
+            else:
+                evict_action, evict_tier, evict_prio = "demote", Tier.RAM, 0.2
+            for b in blocks:
+                if b.pinned:
+                    append(make(b.id, "pin", Tier.VRAM, 1.0))
+                else:
+                    append(make(b.id, evict_action, evict_tier, evict_prio))
+            return plan
+
+        # 3) 常规路径：keep_steps 只依赖域名，按域缓存，避免逐块回调。
+        ks_cache: Dict[str, int] = {}
         for b in blocks:
             # 常驻块不受压力影响
             if b.pinned:
-                plan.items.append(PlanItem(b.id, "pin", Tier.VRAM, priority=1.0))
+                append(make(b.id, "pin", Tier.VRAM, 1.0))
                 continue
 
-            if pressure == "frozen":
-                plan.items.append(PlanItem(b.id, "evict", Tier.SSD, priority=0.0))
-                continue
-
-            if pressure == "high":
-                # 高压力：禁止上载（apply 侧裁剪 pin），非常驻块一律下沉让位，
-                # 避免"VRAM 存量全为阳块 → 无释放 → 高压持续"的收缩空转。
-                plan.items.append(PlanItem(b.id, "demote", Tier.RAM, priority=0.2))
-                continue
-
-            if pressure == "critical":
-                # 临界：仅保活（不 pin 新块、不预取），只做释放类动作，避免加剧压力
-                plan.items.append(PlanItem(b.id, "demote", Tier.RAM, priority=0.2))
-                continue
-
-            distance = current_step - b.last_used_step
-            is_yang = distance <= ks_fn(b.domain)
-
-            if is_yang:
-                plan.items.append(PlanItem(b.id, "pin", Tier.VRAM, priority=1.0))
-                if pressure == "low" and self.cfg.prefetch_enabled:
-                    plan.items.append(PlanItem(b.id, "prefetch", Tier.VRAM, priority=0.5))
+            dom = b.domain
+            if dom in ks_cache:
+                keep_steps = ks_cache[dom]
             else:
-                plan.items.append(PlanItem(b.id, "demote", Tier.RAM, priority=0.2))
+                keep_steps = keep_steps_fn(dom) if keep_steps_fn is not None else 1
+                ks_cache[dom] = keep_steps
+
+            if current_step - b.last_used_step <= keep_steps:
+                append(make(b.id, "pin", Tier.VRAM, 1.0))
+                if prefetch_on:
+                    append(make(b.id, "prefetch", Tier.VRAM, 0.5))
+            else:
+                append(make(b.id, "demote", Tier.RAM, 0.2))
 
         return plan

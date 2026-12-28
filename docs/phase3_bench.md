@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_193490abc30d11f18019525400248c00
-    ReservedCode1: v5nnBJunBExoD9sgXwyfhqM28taI+4kLhsZc2HLM3yV4xsALLS2Wp7u1DeIbwDXWylvOcyc5qts7+4SyxetmMCzupCJCQB3o1C9KGe+flie/5I1aScLGA/Kil0nNkM6Dc51BBlJAc0P0AQH0t+yMX3wvJeQrbG5IvoWfNnBNbSioYgMk2S4CSjbbw0c=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_193490abc30d11f18019525400248c00
-    ReservedCode2: v5nnBJunBExoD9sgXwyfhqM28taI+4kLhsZc2HLM3yV4xsALLS2Wp7u1DeIbwDXWylvOcyc5qts7+4SyxetmMCzupCJCQB3o1C9KGe+flie/5I1aScLGA/Kil0nNkM6Dc51BBlJAc0P0AQH0t+yMX3wvJeQrbG5IvoWfNnBNbSioYgMk2S4CSjbbw0c=
----
-
 # Phase3 · 固定用例回归（tds.ui.bench）
 
 > 定位：**知识分支**，与对话测试台同源。把一组固定提示词 + 程序生成的测试图做成用例集，
@@ -135,4 +124,3 @@ Markdown 结构：
 ---
 
 *本文档为 phase3_ui_testbench.md 的补充子文档。主文档见 [phase3_ui_testbench.md](phase3_ui_testbench.md)。*
-*（内容由AI生成，仅供参考）*

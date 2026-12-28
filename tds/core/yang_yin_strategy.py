@@ -8,11 +8,11 @@
 两仪哲学：阳主动预判，阴被动响应；阴阳调和，调度如太极流转。
 """
 import enum
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, List
 
 from .memory import VramState
-from .storage import Block, Tier
+from .storage import Block
 from .classifier import DomainProfile
 
 
@@ -193,8 +193,15 @@ class YangYinStrategy:
         enhanced = []
 
         for item in plan_items:
-            action = item.action
-            block = item.block  # 假设 item 是 dataclass 或 dict 有 block 属性
+            # 兼容 dict 与 PlanItem 对象：旧实现直接 item.action，传 dict 时 AttributeError
+            if isinstance(item, dict):
+                action = item.get("action", "")
+                block = item.get("block")
+                block_id = item.get("block_id", "")
+            else:
+                action = getattr(item, "action", "")
+                block = getattr(item, "block", None)
+                block_id = getattr(item, "block_id", "")
 
             if strategy.mode == StrategyMode.YANG:
                 # 阳策略：对对话域块提升预读优先级
@@ -209,7 +216,7 @@ class YangYinStrategy:
                     if action == "prefetch":
                         action = "pin"
                 enhanced.append({
-                    "block_id": item.block_id,
+                    "block_id": block_id,
                     "action": action,
                     "priority": strategy.priority,
                     "reason": strategy.reason,
@@ -219,7 +226,7 @@ class YangYinStrategy:
                 if action == "prefetch":
                     action = "pin"  # 改为快速加载
                 enhanced.append({
-                    "block_id": item.block_id,
+                    "block_id": block_id,
                     "action": action,
                     "priority": strategy.priority,
                     "reason": strategy.reason,
@@ -230,11 +237,13 @@ class YangYinStrategy:
     # ---- 执行适配：阴阳策略驱动 ----
     def adapt_execute(self, strategy: StrategyResult, plan_item: dict) -> dict:
         """基于阴阳策略调整执行动作。"""
+        if not isinstance(plan_item, dict):
+            return plan_item
         if strategy.emergency_mode:
             # 紧急模式：强制阴策略
             if plan_item.get("action") in ("prefetch", "pin"):
                 return {
-                    "block_id": plan_item["block_id"],
+                    "block_id": plan_item.get("block_id", ""),
                     "action": "skip",  # 跳过所有上载
                     "reason": "紧急模式：强制阴策略保活",
                 }
@@ -246,7 +255,7 @@ class YangYinStrategy:
             # 阴策略：快速加载
             if plan_item.get("action") == "prefetch":
                 return {
-                    "block_id": plan_item["block_id"],
+                    "block_id": plan_item.get("block_id", ""),
                     "action": "pin",
                     "reason": "阴策略：快速加载替代预读",
                 }
@@ -327,7 +336,6 @@ class YangYinStrategy:
 # ---- 策略注册与配置 ----
 def register_strategy(config: Optional[YangYinConfig] = None):
     """注册阴阳策略到调度器配置。"""
-    from ..config import TDSConfig
 
     cfg = config or YangYinConfig()
     # 可以在这里配置全局策略

@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_0ee33137c2f611f1887c525400de85a5
-    ReservedCode1: vrsOpZo9D7Gfo+hs3D1f6EB9q8HIwV9oTOCInqGOHCaUuUAe3nB3VgqQkNpsqJ/XINNsf60BXKH9AQPgmXdfivfybNPwTaEptpFBmwhkOnBLN934of/qkZrIBo7clZErmR5gP2gI1+BZFJDbuCHSR5Q4eQh9nm7NpNjqxv7kQTOTMbjY+cE4ldCg09s=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_0ee33137c2f611f1887c525400de85a5
-    ReservedCode2: vrsOpZo9D7Gfo+hs3D1f6EB9q8HIwV9oTOCInqGOHCaUuUAe3nB3VgqQkNpsqJ/XINNsf60BXKH9AQPgmXdfivfybNPwTaEptpFBmwhkOnBLN934of/qkZrIBo7clZErmR5gP2gI1+BZFJDbuCHSR5Q4eQh9nm7NpNjqxv7kQTOTMbjY+cE4ldCg09s=
----
-
 # Phase3 · 对话交互测试台（tds.ui）
 
 > 定位：**知识分支**。用于全方位测试 TDS 调度层所对接的文本 / 多模态模型能力，
@@ -113,4 +102,3 @@ Windows 下可直接双击 `tools/start_ui.bat`。
    待补齐测试台与调度层的运行时接线，见 [phase3_trace_persistence.md](phase3_trace_persistence.md)；
 4. ~~会话落盘：当前为内存态，需要跨重启保留时再加 JSON 快照。~~
    已完成：`SessionStore.save/load` 原子落盘与恢复，见 [phase3_trace_persistence.md](phase3_trace_persistence.md)。
-*（内容由AI生成，仅供参考）*

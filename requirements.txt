@@ -12,4 +12,3 @@
 
 # --- 移动端适配（预留） ---
 # Android 侧使用 NCNN / MNN / llama.cpp-mobile，通过统一 Adapter 接口对接
-（内容由AI生成，仅供参考）

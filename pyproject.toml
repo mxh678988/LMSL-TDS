@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tds-core"
-version = "0.3.0"
+version = "0.4.1"
 description = "太极调度层 TDS 引擎核心：大模型权重-显存动态调度与 KV 分页中间层（零宿主依赖，可独立安装/授权）"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,17 +12,87 @@ license = { file = "LICENSE" }
 authors = [{ name = "BY LAOMENG 网络工作室" }]
 keywords = ["vram", "kvcache", "paging", "scheduler", "offload"]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 # 引擎核心零第三方运行时依赖（生产环境不需要 torch / comfy）
 dependencies = []
 
+# 对外链接：统一指向公开分发仓库（已存在的 public 仓库 LMSL-TDS）
+[project.urls]
+Homepage = "https://github.com/mxh678988/LMSL-TDS"
+Repository = "https://github.com/mxh678988/LMSL-TDS"
+Issues = "https://github.com/mxh678988/LMSL-TDS/issues"
+Changelog = "https://github.com/mxh678988/LMSL-TDS/releases"
+
 [tool.setuptools]
+# 许可与分层声明随包分发（dist-info 内），客户拿到 wheel 即可见授权边界
+license-files = ["LICENSE", "NOTICE.md", "LICENSE-APACHE-2.0.txt"]
 # 仅打包可售引擎：core/ kv/ registry/ security/；adapters/、integrations/ 为随宿主部署的可选配件，不随包分发
 # ui/ 为对话交互测试台（知识分支，不计入可售 IP），同样不随包分发
-packages = ["tds", "tds.core", "tds.kv", "tds.registry", "tds.security"]
+packages = [
+    "tds",
+    "tds.core",
+    "tds.kv",
+    "tds.mxh",
+    "tds.registry",
+    "tds.security",
+]
 
 [tool.setuptools.package-data]
 "tds.registry" = ["data/*.json"]
+
+[tool.ruff]
+# 仓库原先没有独立 ruff 配置，门禁口径散在各脚本的 --select 命令行里，换个跑法就漂移。
+# 此处把 v3.57.x 沿用至今的临界缺陷集固化为默认口径（与临界集命令逐项一致），
+# 另加 T201（print 检出），配合下方出口白名单做到全仓可查、默认 0 命中。
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82", "F821", "F841", "B007", "B023", "RUF012", "T201"]
+
+[tool.ruff.lint.per-file-ignores]
+# 下列位置 print 即对外接口（命令行输出 / 基准报告 / 探针结果 / 交互台），不是待治缺陷。
+# 实测全仓 2256 条 T201 全部落在此类出口，可售包 tds.core / tds.kv / tds.registry / tds.security
+# 的逻辑代码里没有一条脏 print（命中项均位于各模块 main() 或 __main__ 入口）。
+"scripts/**" = ["T201"]
+"tools/**" = ["T201"]
+"tests/**" = ["T201"]
+"zimei_app/**" = ["T201"]
+"tds/benchmarks/**" = ["T201"]
+"tds/benchmark.py" = ["T201"]
+"tds/ui/**" = ["T201"]
+"tds/chat.py" = ["T201"]
+"tds/hf_ext/**" = ["T201"]
+"tds/evolution/**" = ["T201"]
+"tds/registry/cli.py" = ["T201"]
+"tds/kv/taiji_cli.py" = ["T201"]
+"tds/kv/taiji_zimei.py" = ["T201"]
+"tds/security/license.py" = ["T201"]
+"tds/security/verify.py" = ["T201"]
+
+[tool.pytest.ini_options]
+# 钉住本地全量口径，与干净检出（git clone）一致。
+# temp/、temp_probe/ 为运行期与调试产物目录（已被 .gitignore 忽略，不随仓库分发），
+# 但 pytest 不读 .gitignore，会按默认 *_test.py 规则把其中历史调试脚本收集进全量用例集，
+# 从而搅乱全局状态、产生本地假失败（见 defect_ledger「temp/ 污染全量回归」一节）。
+# norecursedirs 会覆盖 pytest 内置默认值，故内置项一并保留。
+norecursedirs = [
+    "*.egg",
+    ".*",
+    "_darcs",
+    "build",
+    "CVS",
+    "dist",
+    "node_modules",
+    "venv",
+    "{arch}",
+    "temp",
+    "temp_probe",
+]

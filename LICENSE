@@ -1,7 +1,19 @@
 Copyright (c) 2026 BY LAOMENG 网络工作室（孟祥辉）
 
 太极调度层 TDS（Taiji Dispatch Scheduler）
-保留所有权利（All Rights Reserved）。
+
+本仓库采用**分层许可**，不是单一许可：
+
+1. `tds/sdk.py`（宿主接入契约）、`docs/`、`release/`（发布物与证据）
+   —— Apache License 2.0（全文见 LICENSE-APACHE-2.0.txt）
+2. 引擎与其余目录（`tds/core/`、`tds/kv/`、`tds/registry/`、`tds/security/`、
+   `tds/mxh/`、`tds/adapters/`、`tds/integrations/`、`tds/evolution/`、
+   `tds/testing/`、`tds/ui/`、`tds/benchmarks/`、`benchmarks/`）
+   —— 保留所有权利（All Rights Reserved），需商业授权，
+   条款见 docs/licensing/EULA-L3.md
+3. 签发私钥与客户授权文件永不外发
+
+分层清单与边界以 NOTICE.md 为准；文件头 SPDX 标识优先于本文件。
 
 本项目核心调度逻辑为独立实现，拥有完整自主知识产权。
 

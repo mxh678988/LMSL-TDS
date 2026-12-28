@@ -5,8 +5,9 @@ BY LAOMENG 网络工作室签名发布且未被篡改，可用于可售 SDK 与�
 的完整性验真。
 
 防替换设计：模块内置默认公钥，并绑定公钥指纹（SHA256 of PEM）。使用内置
-公钥时自动校验指纹，公钥被整体替换即拒绝；也可通过 --pubkey 显式传入
-外部公钥（建议同时核验指纹）。
+公钥时自动校验指纹，公钥被整体替换即拒绝。``--pubkey`` 仅用于指定官方公钥
+的另一份副本，同样必须通过指纹校验——本模块不提供"信任任意公钥"的入口，
+以免该参数退化为绕过签名的后门。
 """
 from __future__ import annotations
 
@@ -50,17 +51,29 @@ def sha256_file(path: str | Path) -> str:
 
 
 def load_public_key(pem: bytes | None = None) -> Ed25519PublicKey:
-    """加载 Ed25519 公钥并强制校验指纹。指纹不符直接拒绝。"""
+    """加载 Ed25519 公钥并强制校验指纹。指纹不符直接拒绝。
+
+    ``pem`` 省略时用内置公钥；显式传入时用于"把官方公钥放在别处"的场景
+    （例如从 release 目录读 pem 而非依赖模块内置副本）。两种来源都必须与
+    ``PUBLIC_KEY_FINGERPRINT`` 一致——本模块不提供"信任任意公钥"的开关，
+    否则 ``--pubkey`` 就成了绕过签名的后门。需轮换密钥时，必须同步更新
+    ``PUBLIC_KEY_FINGERPRINT`` 常量并重新发布。
+    """
     if not _CRYPTO_OK:
         raise RuntimeError(
             "缺少 cryptography 依赖，无法验签。请安装: pip install cryptography"
         )
-    pem = pem or DEFAULT_PUBLIC_KEY_PEM
+    source = "内置公钥"
+    if pem is None:
+        pem = DEFAULT_PUBLIC_KEY_PEM
+    else:
+        source = "外部公钥（--pubkey）"
     fp = sha256_bytes(pem)
     if fp != PUBLIC_KEY_FINGERPRINT:
         raise ValueError(
-            f"公钥指纹校验失败：期望 {PUBLIC_KEY_FINGERPRINT}，实际 {fp}。"
+            f"{source}指纹校验失败：期望 {PUBLIC_KEY_FINGERPRINT}，实际 {fp}。"
             "拒绝使用未知公钥（可能被替换或非官方公钥）。"
+            "若为主动轮换密钥，须同步更新 PUBLIC_KEY_FINGERPRINT。"
         )
     return load_pem_public_key(pem)
 
@@ -131,17 +144,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("sig", help="签名文件路径（.sig 文本格式）")
     ap.add_argument(
         "--pubkey",
-        help="外部公钥 PEM 路径（默认使用内置公钥并校验指纹）",
+        help="外部公钥 PEM 路径（默认使用内置公钥）。注意：外部公钥仍须通过内置"
+        "指纹校验，本参数用于指定官方公钥的另一份副本，不能用于信任任意公钥。",
     )
     args = ap.parse_args(argv)
 
-    pubkey_pem = None
-    if args.pubkey:
-        pubkey_pem = Path(args.pubkey).read_bytes()
-
     try:
+        pubkey_pem = None
+        if args.pubkey:
+            pubkey_pem = Path(args.pubkey).read_bytes()
         r = verify_wheel(args.wheel, args.sig, pubkey_pem)
     except Exception as e:  # noqa: BLE001 - CLI 层统一兜底
+        # 公钥路径不存在等 IO 错误也要走 [FAIL] 而不是抛栈，否则调用方脚本
+        # 只能看到 traceback，无从判断是"验签失败"还是"参数写错"。
         print(f"[FAIL] {e}")
         return 1
 

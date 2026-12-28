@@ -706,7 +706,7 @@
     "wall_clock_sec": 75.44,
     "attached": true,
     "prefetch": false,
-    "output_file": "E:\\LMSL-comfyui\\ComfyUI\\output\\tds_real_00001_.png",
+    "output_file": "output/tds_real_00001_.png",
     "output_size_bytes": 191229
   },
   "sha256": "2bd1999221b50233391141981f8dfcf9fca04ce1251e8e73aa1edc47468c2115"

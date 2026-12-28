@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 
 # ---- 四象：压力档位（与 core.scheduler PressureState 对齐） ----
@@ -44,12 +44,24 @@ class PressureState(enum.Enum):
 
     @classmethod
     def from_ratio(cls, ratio: float, pressure_ratio: float = 0.92,
-                   frozen_ratio: float = 0.98) -> "PressureState":
+                   frozen_ratio: float = 0.98,
+                   critical_ratio: float = 0.85) -> "PressureState":
+        """按水位映射四象档位。
+
+        阈值必须与 core.scheduler.PressureState 同源（TDSConfig），否则
+        进化引擎调参后两套决策会给出不同压力档。这里再做一次顺序自愈：
+        冻结阈值低于压力阈值时被夹回，避免 FROZEN 抢在 HIGH 之前命中
+        导致"跳过调度"被误升级成"整层卸载"。
+        """
+        if frozen_ratio < pressure_ratio:
+            frozen_ratio = pressure_ratio
+        if critical_ratio > pressure_ratio:
+            critical_ratio = pressure_ratio
         if ratio >= frozen_ratio:
             return cls.FROZEN
         if ratio >= pressure_ratio:
             return cls.HIGH
-        if ratio >= 0.85:
+        if ratio >= critical_ratio:
             return cls.CRITICAL
         return cls.LOW
 

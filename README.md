@@ -1,87 +1,118 @@
-# TDS 太极调度层 · 上架主文档（README）
+# TDS 太极调度层
 
-> 版本: 0.3.0（SDK 内核，含自有签名安全模块，当前为冻结基线） | 日期: 2026-10-18 | 状态: GitHub 仓库/Release v0.3.0、ComfyUI Registry、PyPI tds-core 0.3.0 三渠道全部上架完成
-> 校验: 本目录 CHECKSUMS.txt 含全部发布物 SHA256；wheel 另附 Ed25519 自有签名（公钥 tds_core_public.pem）
+> 宿主无关的「权重—显存」动态调度中间层。把显存当分层缓存经营：热的权重留在显存，冷的沉到内存或本地 SSD，下一步要用的提前取回。
 
-## 1. 一句话定位
+[![PyPI](https://img.shields.io/pypi/v/tds-core)](https://pypi.org/project/tds-core/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-layered%20%2F%20commercial-orange)](NOTICE.md)
+[![Release](https://img.shields.io/badge/release-v0.4.1-blue)](https://github.com/mxh678988/LMSL-TDS/releases)
 
-TDS（太极调度层）是**宿主无关的显存调度 SDK**：以太极理论逻辑（阴阳分层、三才存储、四象压力、八卦域分类）做全域淘汰序推演与动态显存预算，让 12GB 级消费卡跑 14GB 级模型，且无宿主硬依赖。
+当前发布：`tds-core 0.4.1`，PyPI 与 GitHub 双渠道同步。
 
-## 2. 核心卖点（全部本机实测，口径见证据包）
+## 它解决什么问题
 
-| 卖点 | 数字 | 证据 |
-|------|------|------|
-| 预算自适应无崩溃 | AUTO=0.5 档 3/3 轮完成，256MiB 修复档 3/3 轮完成 | 实机汇总 20261018 |
-| 抖动收敛 | AUTO CV 0.161（修复前 192MiB CV 0.614） | 同上 |
-| 峰值显存受控 | AUTO 峰值 6868MiB（较无预算省 36%） | 同上 |
-| 命中率提升 | 仿真三档 +7.6 ~ +9.9pp | evidence 20261018 |
-| IO 开销节省 | 仿真三档 -14.0% ~ -18.7% | 同上 |
-| OOM 防护 | 仿真三档 0 OOM；`_BUDGET_FAILED` 降级兜底 | 同上 |
+显存不够时，主流框架的选择往往是「装不下就 OOM」。但显存只是存储层级里最贵的一层，下面还有内存和本地 SSD，
+装不下本不该等于失败。TDS 把这件事当缓存问题处理：按冷热决定谁留在显存，谁沉下去，下一步要用的提前取回来。
 
-## 3. 快速集成（宿主无关契约）
+输入 → 语义分类（八域）→ 调度决策（冷热 / 预取 / 淘汰 / 压力保护）→ 适配器接入 → 显存 · 内存 · SSD
+
+## 安装
+
+```bash
+pip install tds-core
+```
+
+引擎内核为纯 Python，无第三方运行时依赖（生产环境不需要 torch / comfy）。
+
+## 最小用法
 
 ```python
 from tds.api import TDSRuntime
-from tds.adapters import YourAdapter  # 实现 BaseAdapter 契约即可
 
 rt = TDSRuntime(config=cfg)
-rt.register_adapter(YourAdapter(...), "your-host")
-rt.attach("your-host")
-# 每次推理决策前: rt.run_task(...) -> {step, primary, scores, pressure, action, plan, applied}
+rt.register_adapter(MyAdapter(...), "my-host")
+rt.attach("my-host")
+decision = rt.run_task(...)   # {step, primary, scores, pressure, action, plan, applied}
 ```
 
-适配层只依赖 5 个契约方法（load/unload/prefetch/vram_state/io_cost），接 ComfyUI、A1111、Fooocus 或自研后端同等成本。
+适配层只需实现 5 个契约方法：`load` / `unload` / `prefetch` / `vram_state` / `io_cost`。
+接 ComfyUI、llama.cpp 或自研后端是同等成本。
 
-> 注：`tds.adapters` 为随宿主部署的可选配件，不随 `tds-core` SDK 包分发（见分发约束）；上例仅示意宿主侧契约，实际由集成方按 BaseAdapter 契约自实现。
+> `tds.adapters` 是随宿主部署的可选配件，不随 `tds-core` 分发；接入方按 `BaseAdapter` 契约自行实现即可。
 
-## 5. 安装与完整性校验
+## 三层结构
+
+```
+[语义感知层]  八域分类 → 任务画像
+[调度决策层]  冷热权衡 / 预取 / 淘汰 / 压力保护 / 显存预算
+[执行接入层]  统一 Adapter 契约 → ComfyUI / llama.cpp / 自研
+              ↓
+存储层级：GPU 显存 → CPU 内存 → 本地 SSD
+```
+
+## 关键特性
+
+- **宿主无关**：同一套调度逻辑跑在 ComfyUI、llama.cpp、自研链上
+- **零第三方运行时依赖**：内核 `pip install` 后可直接导入
+- **八域语义分类**驱动任务画像，据此决定驻留优先级
+- **冷热分层 + 启发式预取 + 淘汰序**，配合显存预算与压力保护
+- **KV 分页与块级管理**，含量化档位与联合标定
+- **发布包完整性**：Ed25519 detached 签名 + SHA256 清单，公钥指纹可固化
+- **分层许可**：社区版无授权文件即可运行
+
+## 许可与版位
+
+本仓库**不是单一许可**，按目录分层，完整清单见 [NOTICE.md](NOTICE.md)：
+
+- **Apache-2.0 层**：`tds/sdk.py`（宿主接入契约）、`docs/`
+- **商业许可层**（保留所有权利，需授权）：引擎本体 `tds/core/`、`tds/kv/`、`tds/registry/`、`tds/security/`、`tds/mxh/`，以及 `tds/adapters/`、`tds/integrations/`、`tds/evolution/` 等
+- 签发私钥与客户授权文件永不外发
+
+版位额度（代码内定义，非宣传口径）：
+
+| 版位 | 模型规模上限 | 上下文 | 并发 | 附加能力位 |
+|------|------|------|------|------|
+| 社区版（无授权文件） | 12B | 8192 | 1 | — |
+| 专业版 Pro | 1000B | 131072 | 2 | cuda_graph、kv_paging、studio、quant |
+| 工作室版 Studio | 1000B | 262144 | 4 | + multi_machine |
+| OEM 白标 | 1000B | 262144 | 32 | + white_label |
+
+授权条款见 [docs/licensing/EULA-L3.md](docs/licensing/EULA-L3.md)，定价见 [docs/licensing/PRICING.md](docs/licensing/PRICING.md)。
+
+## 已知边界
+
+- 多卡调度未实现，主场景为单机单卡
+- 移动端适配器为预留形态，尚未实现
+- `release/` 下性能数据为 2026-10-18 本机自测口径，仿真项标注 `mode=sim`，非第三方测评
+
+## 文档
+
+- 官网 / 对比页 / 集成文档：`docs/website/`
+- 阶段设计与基线：`docs/phase0_baseline.md`、`docs/phase2b_design.md`、`docs/phase3_*.md`
+- 发布证据与性能报告：`release/`
+- 路线：`docs/roadmap.md`
+
+## 版本与完整性校验
+
+| 项 | 值 |
+|---|---|
+| 当前版本 | `tds-core 0.4.1` |
+| wheel | `tds_core-0.4.1-py3-none-any.whl`（571006 B） |
+| SHA256 | `FC2729D71978425CCEB08E2EC168C50964A015A0634F95C147330F03FB0EB244` |
+| 签名公钥 | `release/tds_core_public.pem`，指纹 `C33CA76AEBA8B861C9CBB419472C213D504E2DF92B761824908AB34C56FFAC0A` |
 
 ```bash
-# 安装 SDK（宿主无关内核，零第三方运行时依赖）
-pip install tds-core
+# 逐文件摘要
+release/CHECKSUMS.txt
 
-# 校验发布包完整性（三重校验：SHA256 + 自有签名）
-# 1) SHA256 对照 CHECKSUMS.txt
-# 2) 用公钥验证 wheel 的 detached 签名
-# 3) 核对公钥指纹（首次信任后固化）
+# 验签
+python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3-none-any.whl.sig
 ```
 
-公钥指纹（Ed25519 公钥 SHA256）: `C33CA76AEBA8B861C9CBB419472C213D504E2DF92B761824908AB34C56FFAC0A`
+## 独立实现声明
 
-## 6. 对标范围与竞品矩阵
+核心调度逻辑为独立设计实现，拥有完整自主知识产权。对外部推理引擎的调用均通过其公开、开放的接口完成：
+llama.cpp（MIT License）仅通过公开 API / GGUF 格式交互，ComfyUI 仅通过官方 custom_node 扩展接口交互，
+移动端后端（NCNN / MNN / llama.cpp-mobile）仅通过统一 Adapter 契约对接。不复制、不内联任何第三方受版权保护的实现代码。
 
-对标: LM Studio / Ollama / vLLM / llama-swap / VibeQwen / ComfyUI-MultiGPU / ComfyUI 原生。
-
-结论（能力矩阵，定性判断）: TDS 在跨模型调度、语义预判、分层卸载、KV 分页、宿主无关、零依赖内核、OOM 防护 7 维全 Y；竞品均为部分能力。竞品量化数字仅列公开引用，非本机实测，不混入 TDS 实测区。详见 evidence 报告。
-
-## 7. 分发渠道（建议，上架前可再调）
-
-| 渠道 | 载体 | 说明 |
-|------|------|------|
-| PyPI | tds-core（SDK） | 宿主无关包，`pip install tds-core` |
-| GitHub Release | 源码 + wheel + 证据包 | 附 CHECKSUMS.txt 与 wheel Ed25519 自有签名 |
-| ComfyUI 生态 | custom_nodes 插件 | 经 ComfyUI-Manager 分发，即现有 lmsl-smart-offload 路线 |
-| 官网/文档站 | 对比页 + 集成文档 | 承接公众号流量（中华传统文化 + 调度 IP 双叙事） |
-
-约束: ui/bench/chat/harness 不随可售包分发；可售 IP 无宿主硬依赖；不借第三方知识产权。
-
-## 8. 证据包清单（本目录）
-
-- `performance_evidence_20261018_090545.md / .json` — 仿真台多维压力 + 竞品矩阵（mode=sim + 引用）
-- `benchmark_auto_vs_native_20261018.md` — AUTO 档 vs ComfyUI 原生 offload 真机对照（本机实测）
-- `tds_core-0.2.0-py3-none-any.whl` — SDK 构建产物（pip 可装，23 模块导入验证通过）
-- `tds_core-0.2.0-py3-none-any.whl.sig` — wheel Ed25519 detached 签名（自有密钥，私钥本机保管）
-- `tds_core_public.pem` — 校验公钥（指纹见第 5 节）
-- `TDS_上架证据报告.md` / `tds_evidence.json` — 前期证据
-- `CHECKSUMS.txt` — 全部发布物 SHA256
-
-真机证据另见工作区 `output\TDS_实机性能证据汇总_20261018.md`、`output\TDS_竞品对比调研_20261018.md`。
-
-## 9. 后续里程碑
-
-- [x] 1. AUTO 档真机复测 + 与 ComfyUI 原生 offload 真机对照（mean -7.75%，stdev 上升如实披露）
-- [x] 2. 打包 wheel + Ed25519 自有签名发布流程固化
-- [x] 3. 渠道上架（GitHub 仓库代码 + Release v0.3.0 已上架；ComfyUI Registry 已发布 lmsl-smart-offload v0.1.0；PyPI tds-core 0.3.0 已上架）
-- [x] 3.1 v0.3.0 冻结为基线（2026-10-18）：三渠道上架完成，按"无故障且无人操作连续达标即冻结、正常不可回退、仅故障触发回退"策略冻结当前版本；下一稳定小版本按季度排期
-- [x] 4. 官网/文档站（对比页 + 集成文档，承接公众号流量）：站点源码已入仓 `docs/website/`（index/compare/docs 三页静态站，实测与引用分离口径），部署方式待定
-*（内容由AI生成，仅供参考）*
+BY LAOMENG 网络工作室（孟祥辉）· 独立实现

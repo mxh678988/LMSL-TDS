@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_d6de59e9c31911f18019525400248c00
-    ReservedCode1: w0O+NNKx+/BQziuc+vii81QLpuCOEJYS2QHd/WqAPeuvWLYmEilDs3vXuxuGZY8P741EoRT5Fww1p8HROTS3gpQh0TxmqP/Pd1B8nVedY3/y1qEFXTy7gcwWoLm3TBvX8vvAYCJK9g5E8kqJxxTl8C1NY/Gbsv7dCRo1Ts5DZJGcTNXGuzNqBI+EWC0=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_d6de59e9c31911f18019525400248c00
-    ReservedCode2: w0O+NNKx+/BQziuc+vii81QLpuCOEJYS2QHd/WqAPeuvWLYmEilDs3vXuxuGZY8P741EoRT5Fww1p8HROTS3gpQh0TxmqP/Pd1B8nVedY3/y1qEFXTy7gcwWoLm3TBvX8vvAYCJK9g5E8kqJxxTl8C1NY/Gbsv7dCRo1Ts5DZJGcTNXGuzNqBI+EWC0=
----
-
 # Phase3 · 决策轨迹与会话落盘
 
 > 本篇记录两项可观测性 / 持久化能力：调度层的**决策轨迹**（属可售引擎，
@@ -123,4 +112,3 @@ Python 解释器可容忍，但 `ast.parse` 等静态解析会失败，后续清
    形成"调度—模型"联合视图（需先完成测试台与调度层的运行时接线）；
 2. 快照自动落盘策略：进程退出 / 定时归档，避免依赖手动 `save()`；
 3. 轨迹导出：把 `to_list()` 落为 JSONL，供离线分析与阈值标定。
-*（内容由AI生成，仅供参考）*

@@ -1,25 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_9cb450f7c0d511f1884b525400cd780f
-    ReservedCode1: 6+DpStNharWITk5F67aE2I3+4JJ+XIiP2OGhruNy3a6873IHa1u5fcGSpgpE8BbwVAoBE8ERPdAL9B9hmYDr1vV5rl4XScN2UmPUqYLaWoi5eg3xHyjN/Z6MS2ph6oi9CfgsZOc3Gi9hUVn/PqHhaShkUVvGPc0dw8+bxlZKFOeRQizCDq6XgccbOk8=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_9cb450f7c0d511f1884b525400cd780f
-    ReservedCode2: 6+DpStNharWITk5F67aE2I3+4JJ+XIiP2OGhruNy3a6873IHa1u5fcGSpgpE8BbwVAoBE8ERPdAL9B9hmYDr1vV5rl4XScN2UmPUqYLaWoi5eg3xHyjN/Z6MS2ph6oi9CfgsZOc3Gi9hUVn/PqHhaShkUVvGPc0dw8+bxlZKFOeRQizCDq6XgccbOk8=
----
-
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_ee83cdf5c0b611f1887c525400de85a5
-    ReservedCode1: 69KC5vsVJ2dd9VIeJpLGNELbahCVw577/x9OpkWg3Mh3SVRd+nnJNnCZJpFTP7bNL33/qn6cW2yOWYKm6T7UcZkHtBzIQVWEObbiDaSY7F9/NNOMSiz6/+yPwo9j3JEDx6TXpspSOicwXMEz2PbPIOMfMVbF4vfQWrD/wdftXiqyIoW4/B2f+E/vGZw=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_ee83cdf5c0b611f1887c525400de85a5
-    ReservedCode2: 69KC5vsVJ2dd9VIeJpLGNELbahCVw577/x9OpkWg3Mh3SVRd+nnJNnCZJpFTP7bNL33/qn6cW2yOWYKm6T7UcZkHtBzIQVWEObbiDaSY7F9/NNOMSiz6/+yPwo9j3JEDx6TXpspSOicwXMEz2PbPIOMfMVbF4vfQWrD/wdftXiqyIoW4/B2f+E/vGZw=
----
-
 # 太极调度层 TDS · 开发路线图
 
 ## 当前状态（2026-10-18）
@@ -107,5 +85,3 @@ AIGC:
 ## 跨平台节奏
 - PC 优先（ComfyUI → llama.cpp）
 - 移动端（Android）在 Phase 4 前保持统一 Adapter 契约，不做实现
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*

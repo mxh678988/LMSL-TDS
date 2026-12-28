@@ -30,9 +30,8 @@ from __future__ import annotations
 
 import concurrent.futures
 import time
-import threading
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Callable
+from typing import Any, Dict, List, Optional, Sequence
 
 from .api import TDSRuntime, BenchmarkResult
 
@@ -44,6 +43,13 @@ from .api import TDSRuntime, BenchmarkResult
 @dataclass
 class TestCase:
     """一个基准测试用例。"""
+
+    # pytest 按 "Test*" 类名前缀收集测试类。本类是基准用例的纯数据载体，不是测试类：
+    # 一旦被 tests/ 下的文件 import（如 tests/test_adapter_vram_honesty.py），pytest
+    # 就会尝试收集它并报 PytestCollectionWarning；更隐蔽的风险是日后有人给它加
+    # test_* 方法时，它会被当成一个空测试类静默"通过"。显式 __test__ = False 阻断。
+    __test__ = False
+
     name: str
     description: str
     category: str = "general"  # general | math | code | reasoning | other
@@ -101,6 +107,12 @@ class SingleStreamResult:
     avg_tps: float = 0.0
     peak_vram_mb: float = 0.0
     min_vram_mb: float = 0.0
+    # 显存采样的可信度账：samples 是真正读到实测值的次数，
+    # probe_failures 是探测失败（ok=False / 抛异常）的次数。
+    # 旧实现把失败的 0 也计入统计，peak/min 因此可能写着「0 MB」却无从分辨
+    # 到底是真空闲还是根本没读到；要判读必须先看这两个计数。
+    vram_samples: int = 0
+    vram_probe_failures: int = 0
     details: List[Dict[str, Any]] = field(default_factory=list)
 
 
@@ -115,6 +127,9 @@ class ConcurrentStreamResult:
     avg_tps: float = 0.0
     peak_vram_mb: float = 0.0
     min_vram_mb: float = 0.0
+    # 口径同 SingleStreamResult：samples 只计实测，probe_failures 计失败次数。
+    vram_samples: int = 0
+    vram_probe_failures: int = 0
     concurrency_overhead: float = 0.0  # 并发开销百分比
     details: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -127,6 +142,25 @@ class FullBenchmarkResult:
     attach_detach: Optional[BenchmarkResult] = None
     total_duration_ms: float = 0.0
     summary: Dict[str, Any] = field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------
+# 显存行渲染
+# --------------------------------------------------------------------------
+
+def format_vram_line(label: str, value: float, samples: int, failures: int) -> str:
+    """渲染一行显存指标，把「没读到」与「实测为某值」分开。
+
+    旧实现固定打印「峰值显存: 0 MB」，无论探测成功与否：显存真空闲与
+    根本没有探测能力在报表上长得一模一样（不变量 86-1 禁止的假成功）。
+    """
+    if samples <= 0:
+        if failures > 0:
+            return f"{label}: 未读到（{failures} 次探测失败）"
+        return f"{label}: 未采样"
+    if failures > 0:
+        return f"{label}: {value:.0f} MB（另有 {failures} 次探测失败未计入）"
+    return f"{label}: {value:.0f} MB"
 
 
 # --------------------------------------------------------------------------
@@ -143,6 +177,28 @@ class SDKBenchmark:
 
     def __init__(self, runtime: TDSRuntime):
         self.runtime = runtime
+
+    def _probe_used_mb(self) -> Optional[float]:
+        """探测当前已用显存（MB）；探测不可用返回 None，绝不伪造 0。"""
+        adapter = self.runtime.get_adapter()
+        if adapter is None:
+            return None
+        try:
+            vram = adapter.vram_state()
+        except Exception:                      # noqa: BLE001 - 探测失败不影响基准
+            return None
+        # 适配器明确回报「这份快照不是实测」（ok=False，例如无 CUDA、
+        # 引擎无查询接口、或回落虚拟档）时同样按「没读到」处理：
+        # 它的 usage 数值没有实测含义，不能进峰值/谷值统计。
+        if vram is not None and not getattr(vram, "ok", True):
+            return None
+        usage = getattr(vram, "usage_mb", None) if vram is not None else None
+        if usage is None:
+            return None
+        try:
+            return float(usage)
+        except (TypeError, ValueError):
+            return None
 
     # ---- 单流测试 ----
 
@@ -168,6 +224,8 @@ class SDKBenchmark:
         total_tasks = 0
         peak_vram = 0.0
         min_vram = float('inf')
+        vram_samples = 0
+        vram_probe_failures = 0
 
         for case in test_cases:
             for i in range(repeat):
@@ -178,24 +236,40 @@ class SDKBenchmark:
                     total_duration += duration
                     total_tasks += 1
 
-                    # 记录显存
+                    # 记录显存：只统计真读到的样本。
+                    # 旧实现把探测失败的 0 也送进 max/min，报表于是同时失去
+                    # 「峰值」与「谷值」的含义（0 既可能是空闲也可能是没采到）。
                     adapter = self.runtime.get_adapter()
                     if adapter:
                         try:
                             vram = adapter.vram_state()
-                            if vram:
+                            if vram and getattr(vram, "ok", True):
                                 usage = vram.usage_mb
                                 peak_vram = max(peak_vram, usage)
                                 min_vram = min(min_vram, usage)
-                        except:
-                            pass
+                                vram_samples += 1
+                            else:
+                                vram_probe_failures += 1
+                        except Exception:  # 显存探测失败不应影响基准流程
+                            vram_probe_failures += 1
 
-                    results.append({
+                    # run_task 也可能不抛异常、只在返回值里带 error 报错。
+                    # 原实现把返回值整个丢弃、无条件记 success=True，成功率被
+                    # 系统性抬高（与 api 侧 "error" in res 的口径也不一致）。
+                    run_error = ""
+                    if isinstance(result, dict) and result.get("error"):
+                        run_error = str(result.get("error"))
+                    if run_error:
+                        num_failed += 1
+                    row: Dict[str, Any] = {
                         "case": case.name,
                         "repeat": i + 1,
                         "duration_ms": duration,
-                        "success": True,
-                    })
+                        "success": not run_error,
+                    }
+                    if run_error:
+                        row["error"] = run_error
+                    results.append(row)
                 except Exception as e:
                     duration = (time.perf_counter() - start_time) * 1000.0
                     total_duration += duration
@@ -219,6 +293,8 @@ class SDKBenchmark:
             avg_tps=total_tasks / (total_duration / 1000.0) if total_duration > 0 else 0.0,
             peak_vram_mb=peak_vram,
             min_vram_mb=min_vram,
+            vram_samples=vram_samples,
+            vram_probe_failures=vram_probe_failures,
             details=results,
         )
 
@@ -243,84 +319,106 @@ class SDKBenchmark:
             test_cases = BASIC_TEST_CASES
 
         results: List[Dict[str, Any]] = []
-        total_duration = 0.0
+        # 两种时间务必分开记：墙钟是这一批真实流逝时间，单任务耗时之和用于
+        # 平均延迟。原实现把两者累加进同一个 total_duration，吞吐被重复计数
+        # 拉低到约 1/(1+N)，平均延迟也跟着失真。
+        wall_total_ms = 0.0
+        task_sum_ms = 0.0
         num_failed = 0
         total_tasks = 0
         peak_vram = 0.0
         min_vram = float('inf')
+        vram_samples = 0
+        vram_probe_failures = 0
 
         for r in range(repeat):
             start_time = time.perf_counter()
+            round_completed = 0
+            round_failed = 0
+            round_task_ms = 0.0
+            round_errors: List[str] = []
 
             def run_single_task(task_idx: int) -> Dict[str, Any]:
                 case = test_cases[task_idx % len(test_cases)]
                 task_start = time.perf_counter()
                 try:
-                    result = self.runtime.run_task(case.to_description())
+                    res = self.runtime.run_task(case.to_description())
                     duration = (time.perf_counter() - task_start) * 1000.0
+                    # 与单流口径一致：不抛异常但返回值带 error 也算失败，
+                    # 否则并发成功率恒为 100%。
+                    if isinstance(res, dict) and res.get("error"):
+                        return {"success": False, "duration_ms": duration,
+                                "error": str(res.get("error"))}
                     return {"success": True, "duration_ms": duration}
-                except Exception as e:
+                except Exception as exc:  # noqa: BLE001 - 单任务失败不影响整批
                     duration = (time.perf_counter() - task_start) * 1000.0
-                    return {"success": False, "duration_ms": duration, "error": str(e)}
+                    return {"success": False, "duration_ms": duration, "error": str(exc)}
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_tasks) as executor:
                 futures = [executor.submit(run_single_task, i) for i in range(num_tasks)]
-                task_results = []
                 for future in concurrent.futures.as_completed(futures):
+                    total_tasks += 1
                     try:
                         task_result = future.result()
-                        task_results.append(task_result)
-                        total_tasks += 1
-                        if task_result["success"]:
-                            duration = task_result["duration_ms"]
-                            total_duration += duration
-
-                            # 记录显存
-                            adapter = self.runtime.get_adapter()
-                            if adapter:
-                                try:
-                                    vram = adapter.vram_state()
-                                    if vram:
-                                        usage = vram.usage_mb
-                                        peak_vram = max(peak_vram, usage)
-                                        min_vram = min(min_vram, usage)
-                                except:
-                                    pass
-                        else:
-                            num_failed += 1
-                    except Exception as e:
+                    except Exception as exc:  # noqa: BLE001 - 线程池自身异常
                         num_failed += 1
+                        round_failed += 1
+                        round_errors.append(str(exc))
+                        continue
+
+                    round_task_ms += float(task_result.get("duration_ms", 0.0))
+                    if not task_result.get("success"):
+                        num_failed += 1
+                        round_failed += 1
+                        round_errors.append(str(task_result.get("error", "")))
+                        continue
+
+                    round_completed += 1
+                    task_sum_ms += float(task_result.get("duration_ms", 0.0))
+                    usage = self._probe_used_mb()
+                    if usage is not None:
+                        peak_vram = max(peak_vram, usage)
+                        min_vram = min(min_vram, usage)
+                        vram_samples += 1
+                    else:
+                        vram_probe_failures += 1
 
             end_time = time.perf_counter()
             batch_duration = (end_time - start_time) * 1000.0
-            total_duration += batch_duration
+            wall_total_ms += batch_duration
 
             results.append({
                 "repeat": r + 1,
                 "num_tasks": num_tasks,
+                # 逐轮数值必须是本轮的量，原实现写的是跨轮累计值，报表逐轮递增
                 "duration_ms": batch_duration,
-                "completed": total_tasks,
-                "failed": num_failed,
+                "completed": round_completed,
+                "failed": round_failed,
+                "task_duration_ms": round(round_task_ms, 3),
+                "errors": round_errors,
             })
 
         if min_vram == float('inf'):
             min_vram = 0.0
 
-        # 计算并发开销：与单流对比
-        single_stream_avg = 0.0
-        if total_tasks > 0:
-            single_stream_avg = total_duration / total_tasks
+        # 并发开销：墙钟相对"任务耗时之和"的偏离。
+        # 负值 = 任务确实重叠执行（并发收益），大于 0 表示排队/锁竞争更贵。
+        overhead = 0.0
+        if task_sum_ms > 0:
+            overhead = round((wall_total_ms / task_sum_ms - 1.0) * 100.0, 2)
 
         return ConcurrentStreamResult(
             num_tasks=total_tasks,
             num_concurrent=num_tasks,
-            total_duration_ms=total_duration,
+            total_duration_ms=wall_total_ms,
             num_failed=num_failed,
-            avg_latency_ms=total_duration / total_tasks if total_tasks > 0 else 0.0,
-            avg_tps=total_tasks / (total_duration / 1000.0) if total_duration > 0 else 0.0,
+            avg_latency_ms=task_sum_ms / total_tasks if total_tasks > 0 else 0.0,
+            avg_tps=total_tasks / (wall_total_ms / 1000.0) if wall_total_ms > 0 else 0.0,
             peak_vram_mb=peak_vram,
             min_vram_mb=min_vram,
-            concurrency_overhead=0.0,  # 需要与单流对比计算
+            vram_samples=vram_samples,
+            vram_probe_failures=vram_probe_failures,
+            concurrency_overhead=overhead,
             details=results,
         )
 
@@ -400,8 +498,10 @@ class SDKBenchmark:
             print(f"  失败任务数: {ss.num_failed}")
             print(f"  平均延迟: {ss.avg_latency_ms:.2f} ms")
             print(f"  平均吞吐: {ss.avg_tps:.2f} tasks/s")
-            print(f"  峰值显存: {ss.peak_vram_mb:.0f} MB")
-            print(f"  最小显存: {ss.min_vram_mb:.0f} MB")
+            print("  " + format_vram_line("峰值显存", ss.peak_vram_mb,
+                                           ss.vram_samples, ss.vram_probe_failures))
+            print("  " + format_vram_line("最小显存", ss.min_vram_mb,
+                                           ss.vram_samples, ss.vram_probe_failures))
 
         # 并发测试结果
         if result.concurrent_stream:
@@ -412,8 +512,10 @@ class SDKBenchmark:
             print(f"  失败任务数: {cs.num_failed}")
             print(f"  平均延迟: {cs.avg_latency_ms:.2f} ms")
             print(f"  平均吞吐: {cs.avg_tps:.2f} tasks/s")
-            print(f"  峰值显存: {cs.peak_vram_mb:.0f} MB")
-            print(f"  最小显存: {cs.min_vram_mb:.0f} MB")
+            print("  " + format_vram_line("峰值显存", cs.peak_vram_mb,
+                                           cs.vram_samples, cs.vram_probe_failures))
+            print("  " + format_vram_line("最小显存", cs.min_vram_mb,
+                                           cs.vram_samples, cs.vram_probe_failures))
 
         # 挂载/卸载测试结果
         if result.attach_detach:
@@ -434,14 +536,12 @@ class SDKBenchmark:
 
 def main():
     """命令行入口：python -m tds.benchmark"""
-    import sys
 
     print("TDS SDK 性能基准测试工具")
     print("用法: python -m tds.benchmark")
     print()
 
     # 导入 Runtime 来创建测试
-    from .api import TDSRuntime
 
     # 创建运行时（这里需要适配器才能测试，仅展示接口）
     print("接口已就绪，需要注册适配器后方可运行实际测试")

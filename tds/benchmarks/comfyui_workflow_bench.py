@@ -8,7 +8,9 @@
 分别跑「未挂载 TDS（纯 LRU）」和「挂载 TDS」，同环境同 workload 直接对比。
 """
 import sys
-sys.path.insert(0, r"E:\LMSL-comfyui\ComfyUI\custom_nodes\TDS")
+from pathlib import Path
+# 仓库根 = 本文件上溯三级（tds/benchmarks/xxx.py），避免硬编码本机安装路径
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
@@ -396,7 +398,7 @@ def main():
         print(f"  {key:<30} {h_gain:+d}/{n_steps} ({h_gain/n_steps*100:+.1f}%)  {io_save:>6.1f}%  {r['verdict']:<8}")
 
     # 输出 JSON 结果
-    output_dir = r"C:\Users\15266\AppData\Roaming\Tencent\Marvis\User\oAN1i266c9d2df4a572a75c2871b5fb7c85\workspace\conv_1664917ef41e4db1a75c2871b5fb7c85\output"
+    output_dir = os.environ.get("TDS_BENCH_OUT") or os.path.join(os.getcwd(), "bench_out")
     os.makedirs(output_dir, exist_ok=True)
     json_path = os.path.join(output_dir, "comfyui_workflow_bench_result.json")
     with open(json_path, "w", encoding="utf-8") as f:

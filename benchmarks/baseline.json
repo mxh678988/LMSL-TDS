@@ -55,7 +55,7 @@
     "size_mb": 128,
     "write_mb_s": 344.5,
     "read_mb_s": 1116.3,
-    "workdir": "C:\\Users\\15266\\AppData\\Roaming\\Tencent\\Marvis\\User\\oAN1i2Rl9l9-Oz2ndrGkoT6RNZhw\\workspace\\conv_1664917ef41e4db1a75c2871b5fb7c85\\temp"
+    "workdir": "<workdir>"
   },
   "recommendation": {
     "vram_budget_mb": 10788,

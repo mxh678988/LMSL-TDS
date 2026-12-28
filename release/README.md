@@ -1,118 +1,52 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_ed2c6f76c0b611f1887c525400de85a5
-    ReservedCode1: BWZosjG/pVF++lI/xYS0x6OCnpMSUzLHkHIqkUBEhssXmf9SUO7E913PepbflKuV9Kxp7cXURkvjLe1DMbe4cYH/QN9xtCQe1kh6Tx/S7CIwizqf4uB+YcSJMGTAG2KAvmi1nIU3Dv/cpj4vEvC2snuDZkFflfgaYk+F0ecXRWgCgWt2mxadGPsS7No=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_ed2c6f76c0b611f1887c525400de85a5
-    ReservedCode2: BWZosjG/pVF++lI/xYS0x6OCnpMSUzLHkHIqkUBEhssXmf9SUO7E913PepbflKuV9Kxp7cXURkvjLe1DMbe4cYH/QN9xtCQe1kh6Tx/S7CIwizqf4uB+YcSJMGTAG2KAvmi1nIU3Dv/cpj4vEvC2snuDZkFflfgaYk+F0ecXRWgCgWt2mxadGPsS7No=
----
+# release/ — 发布物与证据目录
 
-# 太极调度层 TDS（Taiji Dispatch Scheduler）
+本目录属于 Apache-2.0 层（见 ../NOTICE.md），随仓库公开，用于发布物完整性与证据追溯。
 
-> 大模型「权重—显存」动态调度中间层
-> 在模型与显存之间建立统一的**分类 / 分层 / 预判**调度机制，实现按需加载与预取，
-> 在有限显存下最大化可用上下文与推理性能。
+## 一、文件清单
 
-- 版本：v0.3.0（含自有签名校验安全模块）
-- 版权：BY LAOMENG 网络工作室（孟祥辉）· 独立实现
+| 文件 | 说明 |
+|------|------|
+| `tds_core-0.4.1-py3-none-any.whl` | 引擎内核发布包，纯 Python，零第三方运行时依赖（Python >= 3.9） |
+| `tds_core-0.4.1-py3-none-any.whl.sig` | wheel 的 Ed25519 detached 签名（自有密钥，私钥本地保管、不入库） |
+| `tds_core_public.pem` | 验签公钥，指纹 `C33CA76AEBA8B861C9CBB419472C213D504E2DF92B761824908AB34C56FFAC0A` |
+| `CHECKSUMS.txt` | 本目录全部发布物的 SHA256 |
+| `benchmark_auto_vs_native_20261018.md` | AUTO 档 vs ComfyUI 原生 offload 真机对照 |
+| `performance_evidence_20261018_090545.md` / `.json` | 仿真台多维压力结果 + 竞品矩阵（仿真项标注 `mode=sim`） |
+| `TDS_上架证据报告.md` / `tds_evidence.json` | 上架期证据与结构化数据 |
 
-## 一、核心理念
+历史版本 wheel（0.2.0 / 0.3.0）已由 PyPI 承载，不在本目录重复存放。
 
-| 用户直觉 | 工程落地 |
-| --- | --- |
-| 二进制控制 | 位级压缩与分页（KV 量化 / 块级管理） |
-| 八卦分类 | 八域语义分类索引（乾坤/对话/检索/代码/图像/视频/工具/其他） |
-| 阴阳 | 冷热分层（阳=热数据驻留显存；阴=冷数据下沉内存/SSD） |
-| 预判 | 统计热度 + 启发式预取（Belady 近似） |
-
-## 二、三层架构
-
-```
-任务/对话输入
-   ↓
-[语义感知层] 八域分类 -> 任务画像          (core/classifier.py)
-   ↓
-[调度决策层] 冷热权衡 / 预取 / 淘汰 / 压力保护 (core/planner.py, scheduler.py, memory.py)
-   ↓
-[执行接入层] 框架 Hook（ComfyUI / llama.cpp / Mobile）  (adapters/*)
-   ↓
-存储层级：GPU 显存 -> CPU 内存 -> 本地 SSD   (core/storage.py)
-```
-
-## 三、跨平台设计
-
-- `tds/core/`：**平台无关**的核心调度逻辑（自有知识产权）
-- `tds/adapters/`：平台适配层，实现统一契约 `BaseAdapter`
-  - PC：`ComfyUIAdapter`（custom_node 注入）、`LlamaCppAdapter`（llama.cpp / Ollama）
-  - 移动端：`MobileAdapter`（Android，预留）
-
-## 四、目录结构
-
-```
-TDS/
-├── README.md
-├── LICENSE
-├── requirements.txt
-├── tds/
-│   ├── __init__.py
-│   ├── config.py
-│   ├── core/
-│   │   ├── classifier.py     # 八卦八域分类
-│   │   ├── memory.py         # 显存预算 / 压力保护
-│   │   ├── storage.py        # 三级存储抽象
-│   │   ├── planner.py        # 预扫描 + 预取计划
-│   │   ├── scheduler.py      # 太极调度主控
-│   │   └── metrics.py        # 指标埋点
-│   ├── security/
-│   │   └── verify.py         # 发布包自有签名校验（Ed25519 + SHA256）
-│   └── adapters/
-│       ├── base.py           # 统一契约
-│       ├── comfyui_adapter.py
-│       ├── llamacpp_adapter.py
-│       └── mobile_adapter.py
-├── plugins/
-│   └── comfyui_node/         # ComfyUI custom_node 入口
-├── tests/
-│   └── test_core.py
-└── docs/
-    └── roadmap.md
-```
-
-## 五、快速开始
+## 二、校验流程（三步）
 
 ```bash
-# 运行基础自测（零第三方依赖）
-python -m unittest discover -s tests -v
+# 1) 逐文件 SHA256 对照
+#    与本目录 CHECKSUMS.txt 比对，应逐行一致
 
-# 校验发布包自有签名（签名即授权：验签通过 = 官方签名发布且未被篡改）
-python -m tds.security.verify <wheel文件> <wheel.sig文件>
+# 2) Ed25519 detached 验签（公钥已内置，无需额外参数）
+python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3-none-any.whl.sig
 
-# 作为模块调用
-from tds.security import verify_wheel
-result = verify_wheel("tds_core-0.3.0-py3-none-any.whl", "tds_core-0.3.0-py3-none-any.whl.sig")
-assert result["ok"]
+# 3) 公钥指纹核对（首次信任后固化，防公钥整体替换）
+#    期望值见本文件第一节与 CHECKSUMS.txt 末尾注释
 ```
 
-## 六、发布包安全（v0.3.0）
+验签通过即表示该 wheel 由本工作室签发且未被篡改。私钥不随包分发，也不存放在任何公开位置。
 
-- **授权形态**：随包分发公钥、离线校验；Ed25519 签名通过即视为官方授权发布（签名即授权）
-- **三重校验**：SHA256 完整性 + Ed25519 验签 + 公钥指纹绑定（防公钥整体替换）
-- **公钥指纹**：`C33CA76AEBA8B861C9CBB419472C213D504E2DF92B761824908AB34C56FFAC0A`
-- 私钥由 BY LAOMENG 网络工作室本地保管，绝不随包分发
-- 该模块零第三方运行时依赖；仅验签场景需要 `cryptography`（发布端与校验端均可用）
+## 三、数据口径声明
 
-## 七、开发阶段
+- 真机项与仿真项分开标注；凡 `mode=sim` 均为仿真台结果，不得当作真机实测引用
+- 全部性能数据为本项目 2026-10-18 自测口径，非第三方测评，不构成跨环境性能承诺
+- 竞品量化数字仅引用公开资料，不混入本项目实测区
 
-Phase 0 可行性验证 → Phase 1 ComfyUI MVP → Phase 2 KV 分层 → Phase 3 语义预判引擎 → Phase 4 通用化
+## 四、版位与授权
 
-## 八、版权与独立实现声明
+版位额度、能力位与授权条款见：
 
-本项目核心调度逻辑（`tds/core/` 三平面）为**独立设计实现，拥有完整自主知识产权**。
-对底层推理引擎的对接，仅通过其**公开、开放的接口**完成，不复制、不内联任何第三方受版权保护的实现代码：
+- [../docs/licensing/EULA-L3.md](../docs/licensing/EULA-L3.md)
+- [../docs/licensing/PRICING.md](../docs/licensing/PRICING.md)
 
-- llama.cpp（MIT License）— 仅通过其公开 API / GGUF 格式交互
-- ComfyUI — 仅通过其官方 custom_node 扩展接口交互
-- 移动端（NCNN / MNN / llama.cpp-mobile）— 仅通过统一 Adapter 契约对接
-*（内容由AI生成，仅供参考）*
+## 五、独立实现声明
+
+核心调度逻辑为独立设计实现。对外部引擎仅通过其公开、开放的接口调用：llama.cpp（MIT）公开 API / GGUF 格式，
+ComfyUI 官方 custom_node 扩展接口，移动端统一 Adapter 契约。不复制、不内联任何第三方受版权保护的实现代码。
+
+BY LAOMENG 网络工作室（孟祥辉）

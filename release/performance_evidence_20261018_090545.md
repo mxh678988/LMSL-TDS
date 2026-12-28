@@ -32,4 +32,3 @@
 ---
 *本证据包由 TDS 性能证据收集框架自动生成，sim 数据均标 mode=sim，不冒充真机。*
 SHA256: 6efd134696f84bfd0572a0f95e5ebe246cbf9630cb39233a5fdbbd06dd8ab873
-*（内容由AI生成，仅供参考）*

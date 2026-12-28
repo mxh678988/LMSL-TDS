@@ -47,7 +47,7 @@ a{color:var(--accent)}
 <h2>快速安装</h2>
 <pre><code># 安装 SDK（宿主无关内核，零第三方运行时依赖）
 pip install tds-core</code></pre>
-<p>当前 PyPI 上架版本：<strong>tds-core 0.3.0</strong>（冻结基线，含自有签名安全模块）。</p>
+<p>当前 PyPI 上架版本：<strong>tds-core 0.4.1</strong>（冻结基线，含自有签名安全模块）。</p>
 </div>
 
 <div class="card">
@@ -84,7 +84,7 @@ python -m tds.security.verify &lt;wheel文件&gt; &lt;wheel.sig文件&gt;
 
 # 作为模块调用
 from tds.security import verify_wheel
-result = verify_wheel("tds_core-0.3.0-py3-none-any.whl", "tds_core-0.3.0-py3-none-any.whl.sig")
+result = verify_wheel("tds_core-0.4.1-py3-none-any.whl", "tds_core-0.4.1-py3-none-any.whl.sig")
 assert result["ok"]</code></pre>
 <h3>公钥指纹</h3>
 <pre><code>C33CA76AEBA8B861C9CBB419472C213D504E2DF92B761824908AB34C56FFAC0A</code></pre>
@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v</code></pre>
 <h2>证据包与源码</h2>
 <table>
 <tr><th>来源</th><th>地址</th></tr>
-<tr><td>GitHub 仓库 / Release v0.3.0</td><td>github.com/mxh678988/LMSL-TDS</td></tr>
+<tr><td>GitHub 仓库 / Release v0.4.1</td><td>github.com/mxh678988/LMSL-TDS</td></tr>
 <tr><td>PyPI</td><td>pypi.org/project/tds-core/</td></tr>
 <tr><td>ComfyUI Registry</td><td>lmsl-smart-offload v0.1.0（经 ComfyUI-Manager 分发）</td></tr>
 <tr><td>证据包（wheel/.sig/公钥/CHECKSUMS/证据报告）</td><td>GitHub Release 资产与仓库 release/ 目录</td></tr>
@@ -123,7 +123,7 @@ python -m unittest discover -s tests -v</code></pre>
 </div>
 </main>
 <footer>
-<p>TDS 太极调度层 · BY LAOMENG 网络工作室 · v0.3.0 冻结基线 · 集成文档</p>
+<p>TDS 太极调度层 · BY LAOMENG 网络工作室 · v0.4.1 最新发布 · 集成文档</p>
 </footer>
 </body>
 </html>

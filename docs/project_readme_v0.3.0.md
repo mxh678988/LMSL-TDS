@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_ed2c6f76c0b611f1887c525400de85a5
-    ReservedCode1: BWZosjG/pVF++lI/xYS0x6OCnpMSUzLHkHIqkUBEhssXmf9SUO7E913PepbflKuV9Kxp7cXURkvjLe1DMbe4cYH/QN9xtCQe1kh6Tx/S7CIwizqf4uB+YcSJMGTAG2KAvmi1nIU3Dv/cpj4vEvC2snuDZkFflfgaYk+F0ecXRWgCgWt2mxadGPsS7No=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_ed2c6f76c0b611f1887c525400de85a5
-    ReservedCode2: BWZosjG/pVF++lI/xYS0x6OCnpMSUzLHkHIqkUBEhssXmf9SUO7E913PepbflKuV9Kxp7cXURkvjLe1DMbe4cYH/QN9xtCQe1kh6Tx/S7CIwizqf4uB+YcSJMGTAG2KAvmi1nIU3Dv/cpj4vEvC2snuDZkFflfgaYk+F0ecXRWgCgWt2mxadGPsS7No=
----
-
 # 太极调度层 TDS（Taiji Dispatch Scheduler）
 
 > 大模型「权重—显存」动态调度中间层
@@ -115,4 +104,3 @@ Phase 0 可行性验证 → Phase 1 ComfyUI MVP → Phase 2 KV 分层 → Phase 
 - llama.cpp（MIT License）— 仅通过其公开 API / GGUF 格式交互
 - ComfyUI — 仅通过其官方 custom_node 扩展接口交互
 - 移动端（NCNN / MNN / llama.cpp-mobile）— 仅通过统一 Adapter 契约对接
-*（内容由AI生成，仅供参考）*

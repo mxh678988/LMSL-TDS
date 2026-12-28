@@ -16,6 +16,7 @@
 依赖约束：本子包只依赖标准库（可选 requests），不引入任何深度学习框架运行时，
 不依赖任何宿主运行时，保持与 tds.core / tds.kv 同等的可售洁净度。
 """
+from . import breaker
 from .catalog import (
     DOMAINS,
     ModelSpec,
@@ -26,7 +27,7 @@ from .catalog import (
     probe_entry,
     register,
 )
-from .downloader import download_file, download_spec
+from .downloader import download_file, download_spec, download_spec_failover
 from .errors import (
     CatalogError,
     DownloadError,
@@ -42,14 +43,23 @@ from .estimate import (
     judge,
 )
 from .hardware import DeviceProfile, HardwareProfile, probe_hardware
+from .matcher import MatchRequirement, ModelMatch, match_models
 from .planner import budget_mb, plan, rank, recommend
-from .remote import DEFAULT_ENDPOINT, resolve_endpoint
+from .remote import DEFAULT_ENDPOINT, OFFICIAL_ENDPOINT, resolve_endpoint, resolve_endpoints
+from .software import SoftwareProfile, probe_software
 
 __all__ = [
     # 硬件
     "probe_hardware",
     "HardwareProfile",
     "DeviceProfile",
+    # 软件
+    "probe_software",
+    "SoftwareProfile",
+    # 匹配
+    "match_models",
+    "MatchRequirement",
+    "ModelMatch",
     # 目录
     "ModelSpec",
     "DOMAINS",
@@ -73,9 +83,14 @@ __all__ = [
     # 下载
     "download_file",
     "download_spec",
+    "download_spec_failover",
     # 端点
     "resolve_endpoint",
+    "resolve_endpoints",
     "DEFAULT_ENDPOINT",
+    "OFFICIAL_ENDPOINT",
+    # 熔断
+    "breaker",
     # 异常
     "RegistryError",
     "CatalogError",

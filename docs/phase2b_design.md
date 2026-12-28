@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_8e6cbba3c15c11f1887c525400de85a5
-    ReservedCode1: UzwN/0Tou85nPMaaXCFZLzzF5D3xgyRSzsJIfQfgp5T2dhKFPvW2TuZhJWVOguQOELzItHaF9pjl6uZ9BqrpL4zzgOhdnTOwXmqvU2WNRIQdLEC7N3JbdOfSAVf8TjuINxhThjfo80Kg5CxMp+VNdqERZ0lByycVovATiHVZg0e5OowAdzLDHC22gwo=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_8e6cbba3c15c11f1887c525400de85a5
-    ReservedCode2: UzwN/0Tou85nPMaaXCFZLzzF5D3xgyRSzsJIfQfgp5T2dhKFPvW2TuZhJWVOguQOELzItHaF9pjl6uZ9BqrpL4zzgOhdnTOwXmqvU2WNRIQdLEC7N3JbdOfSAVf8TjuINxhThjfo80Kg5CxMp+VNdqERZ0lByycVovATiHVZg0e5OowAdzLDHC22gwo=
----
-
 # Phase 2B 设计：KV 分页换入换出（VRAM ⇄ RAM）
 
 > 版本：v1（设计定稿）
@@ -175,4 +164,3 @@ init_kv_cache（Llama2_）
 - [ ] `TDS_KV=page` 下同等显存上下文长度 ≥ 1.5×
 - [ ] 任一异常可无痕回退（禁用开关即恢复原生）
 - [ ] 全量单测 + 真机一致性验证通过
-*（内容由AI生成，仅供参考）*

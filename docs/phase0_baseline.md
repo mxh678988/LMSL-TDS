@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 350ab7144af9618434cdce7bfa6d84e8_f2bb5b5ac0bb11f1884b525400cd780f
-    ReservedCode1: 2cW5ufJZycd55eg9esPCe93oN6VRqkJrhXqbrrwio04aD7oDubGPp1pwGeM9JFnTEw4xxv36eXNAnTP7QgVF4gmVBIZB39kNjezeFo2WI36U/n6SiOC7Swtg9FjAPixYYn8Ea9U+G/WFIY6ynGAfC9v8PFEloxWLmEFKYZj2uJdna/5zU6fUn+I/hlw=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 350ab7144af9618434cdce7bfa6d84e8_f2bb5b5ac0bb11f1884b525400cd780f
-    ReservedCode2: 2cW5ufJZycd55eg9esPCe93oN6VRqkJrhXqbrrwio04aD7oDubGPp1pwGeM9JFnTEw4xxv36eXNAnTP7QgVF4gmVBIZB39kNjezeFo2WI36U/n6SiOC7Swtg9FjAPixYYn8Ea9U+G/WFIY6ynGAfC9v8PFEloxWLmEFKYZj2uJdna/5zU6fUn+I/hlw=
----
-
 # TDS Phase 0 · 基线报告
 
 > 采集时间：2026-10-05 20:40 · 主机「闲云工作站」· 工具：`tools/measure_baseline.py`
@@ -82,4 +71,3 @@ AIGC:
 - **待补**：当前解释器无 torch，`gpu_torch_view` 为空。需在 ComfyUI 虚拟环境内复跑，补全 torch 视图与真实工作流下的 TTFT / 显存峰值。
 - **Phase 0 验收**：基线数据已就绪（显存水位、带宽、落盘区）。
 - **Phase 1**：进入 ComfyUI custom_node MVP 编码——执行图预扫描 + 分类优先级 + 分层驻留。
-*（内容由AI生成，仅供参考）*

@@ -1,4 +1,5 @@
-﻿__pycache__/
+# 构建与运行产物
+__pycache__/
 *.pyc
 *.pyo
 build/
@@ -8,8 +9,18 @@ bench_out/
 output/
 temp/
 *.log
-*.whl
-*.sig
 release/.sign/
 *.bak_*
 tests/_probe_int8.txt
+
+# 发布物必须入库：wheel 与 detached 签名是分发资产，不能被 *.whl 规则误伤
+!release/*.whl
+!release/*.sig
+
+# 内部资产不对外发布
+/tools/
+/zimei_app/
+/tests/
+/evolution_archives/
+/plugins/
+/launch_zimei_gui.py

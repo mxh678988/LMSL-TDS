@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional
 
+from ..config import TDSConfig, ssd_tier_status
+
 
 class Tier(Enum):
     VRAM = 0   # GPU 显存，微秒级
@@ -32,8 +34,25 @@ class Block:
 class TieredStore:
     """分层存储管理器。"""
 
-    def __init__(self):
+    def __init__(self, cfg: Optional[TDSConfig] = None):
         self._blocks: Dict[str, Block] = {}
+        self.cfg = cfg if cfg is not None else TDSConfig()
+        self._ssd_probe: Optional[bool] = None
+
+    def ssd_ready(self) -> bool:
+        """SSD 层是否具备真实落盘能力。
+
+        现状：demote / evict 只改账面层级，不写盘（Tier.SSD 表示「已离开显存，
+        需要时重算」）。本方法读配置里的落盘区并做一次可写校验，供调度层判断
+        能否把 SSD 当真实退路，避免把「账面在 SSD」误当成「数据还在」。
+        结果缓存，避免每块都做磁盘探测。
+        """
+        if self._ssd_probe is None:
+            if not str(self.cfg.ssd_tier_root or "").strip():
+                self._ssd_probe = False
+            else:
+                self._ssd_probe = ssd_tier_status(self.cfg)[0]
+        return self._ssd_probe
 
     def add(self, block: Block) -> None:
         self._blocks[block.id] = block

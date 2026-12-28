@@ -13,13 +13,14 @@ import json
 import os
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from .errors import DownloadError
 
 DEFAULT_ENDPOINT = "https://hf-mirror.com"
 OFFICIAL_ENDPOINT = "https://huggingface.co"
 _ENV_KEY = "TDS_HF_ENDPOINT"
+_ENV_MANY = "TDS_HF_ENDPOINTS"
 _USER_AGENT = "tds-registry/0.1"
 _TIMEOUT_S = 30.0
 
@@ -35,6 +36,41 @@ def resolve_endpoint(endpoint: Optional[str] = None) -> str:
         if candidate and str(candidate).strip():
             return str(candidate).strip().rstrip("/")
     return DEFAULT_ENDPOINT
+
+
+def resolve_endpoints(
+    endpoint: Optional[str] = None,
+    extra: Optional[Sequence[str]] = None,
+    include_official: bool = True,
+    include_env_list: bool = True,
+) -> List[str]:
+    """解析**候选端点链**（E51 换源用），首项恒等于 :func:`resolve_endpoint`。
+
+    顺序口径：``TDS_HF_ENDPOINT`` > 显式参数 > ``TDS_HF_ENDPOINTS``（逗号分隔）
+    > 内置默认镜像 > 官方源。``include_official`` 只在用户没自己给出任何额外源时
+    追加官方源——用户明确指定了链条时，不擅自往里塞他没点过名的站点。
+    """
+    seeds: List[Optional[str]] = [os.environ.get(_ENV_KEY), endpoint]
+    if include_env_list:
+        raw = os.environ.get(_ENV_MANY) or ""
+        seeds.extend(part for part in raw.split(",") if part.strip())
+    seeds.extend(list(extra or []))
+    seeds.append(DEFAULT_ENDPOINT)
+    if include_official:
+        seeds.append(OFFICIAL_ENDPOINT)
+
+    out: List[str] = []
+    seen = set()
+    for seed in seeds:
+        if not seed or not str(seed).strip():
+            continue
+        name = str(seed).strip().rstrip("/")
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append(name)
+    return out or [DEFAULT_ENDPOINT]
+
 
 
 def model_api_url(

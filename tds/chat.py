@@ -34,7 +34,7 @@ import urllib.request
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
-from .api import TDSRuntime, RuntimeState
+from .api import TDSRuntime
 
 CHAT_TIMEOUT_S = 900.0
 PROBE_TIMEOUT_S = 6.0
@@ -54,7 +54,9 @@ class TurnStats:
     chars: int = 0               # 输出字数
     tokens_per_s: float = 0.0    # 令牌吞吐
     dispatch_ms: float = 0.0     # TDS 调度决策耗时（原生模式为 0）
-    vram_mb: float = 0.0         # 本轮显存占用
+    # 本轮显存占用(MB)；None 表示「未实测」（无适配器/探测异常/适配器回报 ok=False），
+    # 与「实测为 0MB」严格区分，避免把探测不到当成显存零占用上报。
+    vram_mb: Optional[float] = None
     trace_line: str = ""         # 本轮调度轨迹单行
     mode: str = "native"         # native | sdk
 
@@ -106,6 +108,9 @@ class StressResult:
     peak_vram_mb: float = 0.0
     min_vram_mb: float = 0.0
     details: List[Dict[str, Any]] = field(default_factory=list)
+    # 参与峰值/谷值统计的有效显存样本数：为 0 时 peak/min 无实测含义（不可用），
+    # 渲染与消费方据此显示「-」而非 0，防止把探测失败读成显存零占用。
+    vram_samples: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -293,10 +298,17 @@ class TDSChat:
 
     # ---- 单轮对话 ----
 
-    def send(self, user_text: str, graph=None) -> ChatTurn:
+    def send(self, user_text: str, graph=None, isolated: bool = False) -> ChatTurn:
         """发起一轮对话，返回本轮结果（含调度轨迹与性能统计）。
 
         流程：调度决策（SDK 模式）→ 真实推理 → 统计落档。
+
+        Parameters
+        ----------
+        isolated:
+            为 True 时本轮不使用也不写入会话历史（``messages`` 仅含本轮提问），
+            也不落 ``turns``。并发压测必须走隔离模式：共享历史会让各任务互相
+            携带他人的问答复本，且失败回滚会误删他人消息。
 
         参数
         ----
@@ -310,7 +322,7 @@ class TDSChat:
 
         dispatch_ms = 0.0
         trace_line = ""
-        vram_mb = 0.0
+        vram_mb: Optional[float] = None  # 原生模式不读显存；SDK 模式不可用时保持 None
 
         # 1) SDK 模式：先驱动一次调度决策（不阻塞推理）
         if self.mode == "sdk" and self.runtime is not None:
@@ -326,8 +338,13 @@ class TDSChat:
 
         # 2) 组装消息并流式推理
         with self._lock:
-            self.history.append({"role": "user", "content": user_text})
-            messages = list(self.history)
+            if isolated:
+                messages = [{"role": "user", "content": user_text}]
+                my_entry: Optional[Dict[str, Any]] = None
+            else:
+                my_entry = {"role": "user", "content": user_text}
+                self.history.append(my_entry)
+                messages = list(self.history)
 
         started = time.perf_counter()
         first_ms: Optional[float] = None
@@ -350,15 +367,22 @@ class TDSChat:
                     break
         except ChatError as exc:
             with self._lock:
-                self.history.pop()  # 失败轮次不留在历史里
+                if my_entry is not None:
+                    # 失败轮次不留在历史里；按对象身份精确移除本轮条目，
+                    # 不能用 pop()：并发下历史尾部可能已是别的任务的消息。
+                    for idx in range(len(self.history) - 1, -1, -1):
+                        if self.history[idx] is my_entry:
+                            del self.history[idx]
+                            break
             turn = ChatTurn(role="assistant", error=str(exc),
                             stats=TurnStats(mode=self.mode,
                                            dispatch_ms=dispatch_ms,
                                            vram_mb=vram_mb,
                                            trace_line=trace_line))
             with self._lock:
-                # 问题4修复：失败轮次也回填 turns（会话轨迹/统计可见，不静默丢失）
-                self.turns.append(turn)
+                # 失败轮次也回填 turns（会话轨迹/统计可见，不静默丢失）
+                if not isolated:
+                    self.turns.append(turn)
             return turn
 
         total_ms = (time.perf_counter() - started) * 1000.0
@@ -379,8 +403,10 @@ class TDSChat:
         turn = ChatTurn(role="assistant", content=text, stats=stats)
 
         with self._lock:
-            self.history.append({"role": "assistant", "content": text})
-            self.turns.append(turn)
+            if my_entry is not None:
+                self.history.append({"role": "assistant", "content": text})
+            if not isolated:
+                self.turns.append(turn)
         return turn
 
     # ---- 对照实验：原生 vs SDK ----
@@ -404,13 +430,17 @@ class TDSChat:
         sdk = self._run_batch(prompts, mode="sdk", switch=switch_mode)
 
         def _delta(key: str, lower_better: bool = True) -> Dict[str, Any]:
-            a = float(native.get(key, 0.0))
-            b = float(sdk.get(key, 0.0))
+            a = float(native.get(key, 0.0) or 0.0)
+            b = float(sdk.get(key, 0.0) or 0.0)
             diff = b - a
-            pct = (diff / a * 100.0) if a > 0 else 0.0
+            if a <= 0:
+                # 基线无效（原生批次全失败或指标缺失）时不能判"提升/未提升"
+                return {"native": a, "sdk": b, "diff": round(diff, 3),
+                        "pct": None, "improved": None, "valid": False}
+            pct = diff / a * 100.0
             improved = (diff < 0) if lower_better else (diff > 0)
             return {"native": a, "sdk": b, "diff": round(diff, 3),
-                    "pct": round(pct, 2), "improved": improved}
+                    "pct": round(pct, 2), "improved": improved, "valid": True}
 
         return CompareResult(
             model=self.model,
@@ -421,6 +451,7 @@ class TDSChat:
                 "avg_first_ms": _delta("avg_first_ms", lower_better=True),
                 "avg_total_ms": _delta("avg_total_ms", lower_better=True),
                 "avg_tps": _delta("avg_tps", lower_better=False),
+                "avg_tokens_per_s": _delta("avg_tokens_per_s", lower_better=False),
             },
         )
 
@@ -445,9 +476,13 @@ class TDSChat:
         vrams: List[float] = []
         failures = 0
         self.reset()
+        # 记录实际生效的模式：switch=False 时不会切换，请求模式可能落空
+        effective_mode = self.mode
 
         for prompt in prompts:
-            turn = self.send(prompt)
+            # 隔离上下文：对照的两批（native 批 / sdk 批）互不携带对方历史，
+            # 否则后跑的一批会看到前一批的问答复本，对照结论不公平。
+            turn = self.send(prompt, isolated=True)
             if turn.error:
                 failures += 1
                 continue
@@ -455,7 +490,7 @@ class TDSChat:
             totals.append(turn.stats.total_ms)
             if turn.stats.tokens_per_s > 0:
                 tpss.append(turn.stats.tokens_per_s)
-            if turn.stats.vram_mb > 0:
+            if turn.stats.vram_mb is not None:
                 vrams.append(turn.stats.vram_mb)
 
         # 恢复原模式
@@ -469,15 +504,25 @@ class TDSChat:
         def _avg(rows: List[float]) -> float:
             return round(sum(rows) / len(rows), 2) if rows else 0.0
 
-        return {
-            "mode": mode,
+        # 口径统一：avg_tps 全仓语义为 tasks/s（与 api / benchmark 一致），
+        # 逐轮 token 吞吐另立 avg_tokens_per_s，避免同一字段两种量纲。
+        wall_ms = sum(totals)
+        row = {
+            "mode": effective_mode,
+            "requested_mode": mode,
+            "mode_mismatch": effective_mode != mode,
             "tasks": len(prompts),
             "failed": failures,
             "avg_first_ms": _avg(firsts),
             "avg_total_ms": _avg(totals),
-            "avg_tps": _avg(tpss),
+            "avg_tps": round(len(totals) / (wall_ms / 1000.0), 3) if wall_ms > 0 else 0.0,
+            "avg_tokens_per_s": _avg(tpss),
             "avg_vram_mb": _avg(vrams),
+            # 显存样本数：0 表示整批都探测不到，avg_vram_mb=0.0 不代表「零占用」
+            "vram_samples": len(vrams),
+            "vram_measured": bool(vrams),
         }
+        return row
 
     # ---- 单流 / 并发压测 ----
 
@@ -504,7 +549,8 @@ class TDSChat:
             prompt = prompts[idx % len(prompts)]
             started = time.perf_counter()
             try:
-                turn = self.send(prompt)
+                # 隔离上下文：并发任务各自携带独立 messages，互不串历史
+                turn = self.send(prompt, isolated=True)
                 duration = (time.perf_counter() - started) * 1000.0
                 if turn.error:
                     return {"success": False, "duration_ms": duration, "error": turn.error}
@@ -534,7 +580,7 @@ class TDSChat:
                     latencies.append(row["duration_ms"])
                     if row.get("tps"):
                         tpss.append(row["tps"])
-                    if row.get("vram_mb"):
+                    if row.get("vram_mb") is not None:
                         vrams.append(row["vram_mb"])
                 else:
                     failed += 1
@@ -548,7 +594,7 @@ class TDSChat:
                         latencies.append(row["duration_ms"])
                         if row.get("tps"):
                             tpss.append(row["tps"])
-                        if row.get("vram_mb"):
+                        if row.get("vram_mb") is not None:
                             vrams.append(row["vram_mb"])
                     else:
                         failed += 1
@@ -569,22 +615,36 @@ class TDSChat:
             peak_vram_mb=max(vrams) if vrams else 0.0,
             min_vram_mb=min(vrams) if vrams else 0.0,
             details=details,
+            vram_samples=len(vrams),
         )
 
     # ---- 内部 ----
 
-    def _read_vram(self) -> float:
-        """读取当前显存占用（MB）；无适配器或异常时返回 0。"""
+    def _read_vram(self) -> Optional[float]:
+        """读取当前显存占用（MB）；不可用时返回 None（不谎报 0）。
+
+        以下情形一律视为「未实测」：无运行时/无调度器/无适配器、探测抛异常、
+        适配器回报 ``ok=False``（快照不可用，见 ``VramState.ok``）。
+        调用方必须区分 None 与 0.0，严禁把 None 折算成 0 计入统计。
+        """
         if self.runtime is None or self.runtime.scheduler is None:
-            return 0.0
+            return None
         adapter = self.runtime.scheduler.adapter
         if adapter is None:
-            return 0.0
+            return None
         try:
             state = adapter.vram_state()
-            return float(state.usage_mb) if state else 0.0
-        except Exception:
-            return 0.0
+        except Exception:  # noqa: BLE001 - 显存探测失败不应影响对话主链路
+            return None
+        if state is None or not bool(getattr(state, "ok", True)):
+            return None
+        used = getattr(state, "usage_mb", None)
+        if used is None:
+            return None
+        try:
+            return float(used)
+        except (TypeError, ValueError):
+            return None
 
 
 # --------------------------------------------------------------------------
@@ -614,19 +674,36 @@ def render_compare(result: CompareResult) -> str:
         "avg_first_ms": "平均首包(ms)",
         "avg_total_ms": "平均总耗时(ms)",
         "avg_tps": "平均吞吐(tasks/s)",
+        "avg_tokens_per_s": "平均 token 吞吐(tokens/s)",
     }
     for key, label in labels.items():
         row = result.delta.get(key, {})
+        if not row.get("valid", True):
+            verdict = "基线缺失"
+            pct = "-"
+        else:
+            verdict = "提升" if row.get("improved") else "未提升"
+            pct = "{}%".format(row.get("pct", 0))
         lines.append(
-            "| {} | {} | {} | {} | {}% | {} |".format(
+            "| {} | {} | {} | {} | {} | {} |".format(
                 label, row.get("native", 0), row.get("sdk", 0),
-                row.get("diff", 0), row.get("pct", 0),
-                "提升" if row.get("improved") else "未提升",
+                row.get("diff", 0), pct, verdict,
             )
         )
     lines.append("")
     lines.append("- 原生模式失败数：{}".format(result.native.get("failed", 0)))
     lines.append("- SDK 模式失败数：{}".format(result.sdk.get("failed", 0)))
+    mismatched = [
+        name for name, row in (("原生", result.native), ("SDK", result.sdk))
+        if row.get("mode_mismatch")
+    ]
+    if mismatched:
+        lines.append(
+            "- 注意：{} 批次未按请求模式运行（实际 {} / {}），该组数据不可作模式对照".format(
+                "、".join(mismatched),
+                result.native.get("mode", "-"), result.sdk.get("mode", "-"),
+            )
+        )
     return "\n".join(lines)
 
 
@@ -643,8 +720,13 @@ def render_stress(result: StressResult) -> str:
     lines.append("| 墙钟耗时(ms) | {} |".format(result.total_ms))
     lines.append("| 平均延迟(ms) | {} |".format(result.avg_latency_ms))
     lines.append("| 平均吞吐(tasks/s) | {} |".format(result.avg_tps))
-    lines.append("| 峰值显存(MB) | {:.0f} |".format(result.peak_vram_mb))
-    lines.append("| 最小显存(MB) | {:.0f} |".format(result.min_vram_mb))
+    # 无有效样本时显示「-（未实测）」，不得渲染成 0MB 冒充实测零占用
+    if result.vram_samples > 0:
+        lines.append("| 峰值显存(MB) | {:.0f} |".format(result.peak_vram_mb))
+        lines.append("| 最小显存(MB) | {:.0f} |".format(result.min_vram_mb))
+    else:
+        lines.append("| 峰值显存(MB) | -（未实测） |")
+        lines.append("| 最小显存(MB) | -（未实测） |")
     return "\n".join(lines)
 
 

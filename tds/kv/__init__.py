@@ -20,11 +20,43 @@ from __future__ import annotations
 
 import os
 
-from . import observer, page_manager
+from . import observer, quant_advisor, prefix_reuse, archive_guard, prefix_offset
+from .kv_precision import (
+    GateThresholds,
+    ModeVerdict,
+    PrecisionReport,
+    build_report,
+    evaluate_mode,
+    load_report,
+)
+from .context_budget import ContextBudget, suggest_context
+from .context_mode import ContextModeController, ContextResolution
 from .observer import (
     get_report,
     reset_report,
     get_summary_text,
+)
+from .quant_advisor import (
+    DeviceProfile,
+    QuantOption,
+    QuantPlan,
+    advise as advise_quant,
+    plan_from_config as quant_plan_from_config,
+    resolve_runtime_dtypes as resolve_quant_dtypes,
+)
+from .taiji_predictor import (
+    TaijiPrediction,
+    TaijiPredictor,
+    TaijiPredictorConfig,
+    get_taiji_predictor,
+)
+from .taiji_reasoner import (
+    ReasonStep,
+    ReasonVerdict,
+    ReasonerConfig,
+    TaijiReasoner,
+    Verdict,
+    get_taiji_reasoner,
 )
 
 __all__ = [
@@ -39,7 +71,74 @@ __all__ = [
     "active_mode",
     "observer",
     "page_manager",
+    # L2 前缀 KV 复用判定层
+    "prefix_reuse",
+    # L3 跨轮归档指纹守卫
+    "archive_guard",
+    # L3-b 前缀偏移（token 增量 prefill 放行闸门）
+    "prefix_offset",
+    # 自动量化顾问
+    "quant_advisor",
+    "advise_quant",
+    "quant_plan_from_config",
+    "resolve_quant_dtypes",
+    "DeviceProfile",
+    "QuantOption",
+    "QuantPlan",
+    # KV 量化精度门（E13）
+    "kv_precision",
+    "PrecisionReport",
+    "ModeVerdict",
+    "GateThresholds",
+    "evaluate_mode",
+    "build_report",
+    "load_report",
+    # 上下文预算与模式
+    "suggest_context",
+    "ContextBudget",
+    "ContextModeController",
+    "ContextResolution",
+    # 太极预测器
+    "TaijiPredictor",
+    "TaijiPredictorConfig",
+    "TaijiPrediction",
+    "get_taiji_predictor",
+    # 太极推理器（TDR）
+    "TaijiReasoner",
+    "ReasonerConfig",
+    "ReasonVerdict",
+    "ReasonStep",
+    "Verdict",
+    "get_taiji_reasoner",
 ]
+
+# ``page_manager`` 顶层 ``import torch``（见 page_manager.py 第 34 行），若在此
+# 直接导入，则任何 ``import tds.kv`` / ``from tds.kv import taiji_policy`` 都会
+# 连带加载 torch——实测 5.3s（torch 占 4.96s）。这既与本包「零宿主依赖、可脱离
+# 宿主独立安装」的设计声明矛盾，也把纯规则查询（如紫梅命宫淘汰序、进化白名单
+# 默认值）拖到 5 秒开外。改为惰性：仅真正使用分页引擎时才加载 torch 侧实现。
+_PAGE_MANAGER = None
+
+
+def _get_page_manager():
+    """按需加载 page_manager（首次访问时才 import torch）。"""
+    global _PAGE_MANAGER
+    if _PAGE_MANAGER is None:
+        # 必须用 importlib 而非 ``from . import page_manager``：后者在包属性缺失时
+        # 会回调本模块的 ``__getattr__``，形成自递归（RecursionError）。
+        import importlib
+        _pm = importlib.import_module(".page_manager", __name__)
+        globals()["page_manager"] = _pm
+        _PAGE_MANAGER = _pm
+    return _PAGE_MANAGER
+
+
+def __getattr__(name: str):
+    """PEP 562 惰性属性：``tds.kv.page_manager`` / ``from tds.kv import page_manager``。"""
+    if name == "page_manager":
+        return _get_page_manager()
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
+
 
 _ACTIVE_MODE = "off"  # off / observe / page
 
@@ -76,12 +175,12 @@ def activate(mode: str = None) -> str:
         return _ACTIVE_MODE
 
     # 先卸载双方，确保任一时刻至多一个引擎包装 init_kv_cache
-    page_manager.disable()
+    _get_page_manager().disable()
     observer.disable()
     _ACTIVE_MODE = "off"
 
     if target == "page":
-        page_manager.enable()
+        _get_page_manager().enable()
         _ACTIVE_MODE = "page"
     elif target == "observe":
         observer.enable()
@@ -101,4 +200,4 @@ def disable() -> None:
 
 def is_enabled() -> bool:
     """任一 KV 引擎是否已开闸。"""
-    return observer.is_enabled() or page_manager.is_enabled()
+    return observer.is_enabled() or _get_page_manager().is_enabled()
