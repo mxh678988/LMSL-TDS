@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私政策 — 太易 · 紫梅桌面</title>
+<meta name="description" content="太易 · 紫梅桌面隐私政策：不收集个人数据、无遥测、默认只与本机回环地址通信、授权校验离线完成。">
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#161b22; --line:#21262d; --fg:#e6edf3;
+    --dim:#8b949e; --accent:#d4a017; --accent2:#58a6ff; --code:#1f2630;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:860px; margin:0 auto; padding:0 24px}
+  header{border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(13,17,23,.92); backdrop-filter:blur(8px); z-index:10}
+  header .wrap{display:flex; align-items:center; justify-content:space-between; height:60px}
+  .brand{font-weight:700; letter-spacing:.5px}
+  .brand span{color:var(--accent)}
+  nav a{color:var(--dim); margin-left:22px; font-size:14px}
+  nav a:hover{color:var(--fg); text-decoration:none}
+  .hero{padding:64px 0 40px; border-bottom:1px solid var(--line)}
+  .hero h1{font-size:36px; line-height:1.25; margin:0 0 10px; letter-spacing:-.5px}
+  .hero .sub{font-size:16px; color:var(--dim); margin:0; max-width:680px}
+  section{padding:44px 0; border-bottom:1px solid var(--line)}
+  h2{font-size:22px; margin:0 0 14px; letter-spacing:-.2px}
+  h2 .n{color:var(--accent); margin-right:10px; font-variant-numeric:tabular-nums}
+  p{margin:0 0 14px}
+  ul{margin:0 0 14px; padding-left:22px}
+  li{margin-bottom:8px}
+  code{font-family:"JetBrains Mono",Consolas,"Courier New",monospace; background:var(--code); padding:2px 6px; border-radius:4px; font-size:13.5px}
+  table{width:100%; border-collapse:collapse; font-size:14px; margin:6px 0 16px}
+  th,td{text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{color:var(--dim); font-weight:600; font-size:13px}
+  .note{font-size:13.5px; color:var(--dim); margin:16px 0 0; padding-left:14px; border-left:2px solid var(--line)}
+  .key{background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin:0 0 20px}
+  .key b{color:var(--accent)}
+  footer{padding:40px 0 56px; color:var(--dim); font-size:13.5px}
+  footer .wrap{display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap}
+  @media(max-width:640px){
+    .hero{padding:44px 0 32px}
+    .hero h1{font-size:27px}
+    nav{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">太易 · <span>紫梅</span>桌面</div>
+    <nav>
+      <a href="./index.html">首页</a>
+      <a href="./docs.html">文档</a>
+      <a href="./privacy.html">隐私政策</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <h1>隐私政策</h1>
+    <p class="sub">适用产品：太易 · 紫梅桌面（ZimeiDesktop）v1.37.1 及后续版本<br>
+    生效日期：2026-12-29　　最近更新：2026-12-29</p>
+  </div>
+
+  <section>
+    <div class="key">
+      <b>一句话结论：</b>这是一个纯本地工具。我们不做账号、不做遥测、不上传你的任何内容。
+      程序默认只与本机回环地址（<code>127.0.0.1</code>）通信，授权校验完全离线完成。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">1</span>我们收集哪些信息</h2>
+    <p><b>不收集任何个人信息。</b>具体地说：</p>
+    <ul>
+      <li>没有注册、没有账号、没有登录环节；</li>
+      <li>没有统计 SDK、没有崩溃上报、没有广告或设备标识符采集；</li>
+      <li>不读取你的通讯录、位置、相机、麦克风、剪贴板内容；</li>
+      <li>不采集硬件指纹用于识别个人。授权文件里绑定的机器码只在<strong>本机</strong>参与离线验签，
+          不会发送到任何服务器。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>程序在本机读写什么</h2>
+    <table>
+      <tr><th>位置</th><th>内容</th><th>性质</th></tr>
+      <tr>
+        <td><code>%LOCALAPPDATA%\LMSL-TDS\</code></td>
+        <td>授权文件 <code>tds.lic</code>、会话数据库、量化任务记录、日志</td>
+        <td>可写，仅本机</td>
+      </tr>
+      <tr>
+        <td>程序解压目录</td>
+        <td>可执行文件与运行库（便携版不写系统目录、不注册服务）</td>
+        <td>只读为主</td>
+      </tr>
+      <tr>
+        <td>显卡信息（<code>nvidia-smi</code>）</td>
+        <td>显存容量、驱动版本，用于显存规划</td>
+        <td>只读，留在本机</td>
+      </tr>
+      <tr>
+        <td>本机端口</td>
+        <td>探测 Ollama / llama.cpp / ComfyUI 是否在运行</td>
+        <td>仅回环地址</td>
+      </tr>
+    </table>
+    <p class="note">卸载程序不会自动删除 <code>%LOCALAPPDATA%\LMSL-TDS</code>，因为那里面有你自己的会话与产物。
+      如需彻底清除，见第 6 节。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>网络行为</h2>
+    <p><b>默认情况下，程序不与任何外部服务器通信。</b>它只访问本机回环地址：</p>
+    <table>
+      <tr><th>地址</th><th>用途</th></tr>
+      <tr><td><code>127.0.0.1:8771</code></td><td>本程序自己的界面服务（窗口内页面）</td></tr>
+      <tr><td><code>127.0.0.1:11434</code></td><td>你本机的 Ollama（若已运行）</td></tr>
+      <tr><td><code>127.0.0.1:8080</code></td><td>你本机的 llama.cpp 服务（若已运行）</td></tr>
+    </table>
+    <p>程序<strong>没有</strong>内置模型下载、<strong>没有</strong>自动更新检查、<strong>没有</strong>版本或使用情况上报。</p>
+    <p>如果你把推理后端改成非本机地址，程序默认会拒绝并报错——这是刻意的保护。要真正启用远程推理，
+      需要你显式设置环境变量 <code>ZIMEI_ALLOW_REMOTE_BACKEND=1</code>。<b>一旦你这么做，你的提示词与生成请求
+      会发往你自己指定的那个地址，数据流向由你决定并负责</b>，不在本政策的“不收集”承诺范围内。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>授权与许可校验</h2>
+    <p>版位授权（社区版 / 专业版）通过 <b>Ed25519 数字签名</b>在本机离线验证：程序用内置公钥校验
+      <code>tds.lic</code> 的签名与有效期，并与本机机器码比对。<b>整个过程不联网、不上传授权文件、不上传机器码。</b></p>
+    <p>删除 <code>%LOCALAPPDATA%\LMSL-TDS\tds.lic</code> 即可回退到社区版。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span>你的内容与生成结果</h2>
+    <p>你在程序里的输入、模型输出、生成的图片/视频/文档，<b>全部留在你的本机磁盘</b>。
+      我们不接收、不存储、不用于训练，也无法访问。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>如何删除你的数据</h2>
+    <ul>
+      <li><b>回退社区版：</b>删除 <code>%LOCALAPPDATA%\LMSL-TDS\tds.lic</code></li>
+      <li><b>清空全部本地数据：</b>删除整个 <code>%LOCALAPPDATA%\LMSL-TDS</code> 目录
+          （含会话库、日志、任务记录；此操作不可恢复）</li>
+      <li><b>移除程序：</b>删除你解压出来的程序目录即可，程序不写注册表、不装服务</li>
+    </ul>
+    <p>因为服务端不保存任何你的数据，所以不存在“请求我们删除”这一步。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">7</span>通过应用商店安装时的额外说明</h2>
+    <p>如果你从 Microsoft Store 安装，微软会按其自身隐私条款收集安装量、崩溃与评分等数据。
+      那是商店平台的行为，不经过本程序，我们只能看到商店后台的聚合统计，看不到任何个人身份信息。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">8</span>儿童</h2>
+    <p>本产品不面向 13 岁以下儿童，也不收集年龄信息。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">9</span>变更与联系方式</h2>
+    <p>政策如有变更，会更新本页顶部的“最近更新”日期；涉及实质变化时会在版本说明中注明。</p>
+    <p>隐私相关问题、数据删除协助、安全漏洞报告：<a href="mailto:mxh6789@live.cn">mxh6789@live.cn</a></p>
+    <p class="note">本页为单文件静态页面，不加载任何第三方脚本、字体或统计代码。</p>
+  </section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 BY LAOMENG 网络工作室 · 太易 · 紫梅桌面</div>
+    <div>
+      <a href="./index.html">首页</a> ·
+      <a href="./docs.html">文档</a> ·
+      <a href="mailto:mxh6789@live.cn">mxh6789@live.cn</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
