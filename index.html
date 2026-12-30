@@ -96,6 +96,7 @@
     <pre><code>pip install tds-core</code></pre>
     <div class="cta">
       <a class="btn primary" href="#install">开始使用</a>
+      <a class="btn ghost" href="https://registry.comfy.org/nodes/lmsl-tds-nodes">ComfyUI 一键安装</a>
       <a class="btn ghost" href="https://pypi.org/project/tds-core/">PyPI 页面</a>
       <a class="btn ghost" href="#license">许可与版位</a>
     </div>
@@ -195,16 +196,19 @@ python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3
         <p>没装 <code>tds-core</code>、CUDA 不可用、读取异常时，节点照常加载并返回可读结果，版位一栏标注不可用，不会让整个 ComfyUI 起不来。</p>
       </div>
     </div>
-    <pre><code># 方式一：ComfyUI-Manager → Install via Git URL，填入
-https://github.com/mxh678988/LMSL-TDS-ComfyNode
+    <pre><code># 方式一（推荐）：ComfyUI-Manager → Custom Nodes Manager，搜索 TDS
+#   搜包名 lmsl-tds-nodes 返回空，属 Manager 索引口径，不是没收录
+#   条目：TDS 太极调度层节点（作者 LMSL-TDS），安装时选版本 0.1.0
+#   装完必须重启 ComfyUI 并刷新浏览器，节点才出现在 TDS/状态 下
 
 # 方式二：手动放进 custom_nodes
 cd ComfyUI/custom_nodes
 git clone https://github.com/mxh678988/LMSL-TDS-ComfyNode
 
-# 需要版位信息时再装内核
-pip install tds-core</code></pre>
-    <p class="note">桥接层为 Apache-2.0，只 import 内核不复制实现，可单独取用；节点在菜单里位于 <code>TDS/状态</code> 分类下。</p>
+# 需要版位信息时再装内核；已有更低的 tds-core 不会被 Manager 自动升级
+pip install "tds-core&gt;=0.4.1"</code></pre>
+    <p class="note">桥接层为 Apache-2.0，只 import 内核不复制实现，可单独取用；节点在菜单里位于 <code>TDS/状态</code> 分类下。
+      节点页 <a href="https://registry.comfy.org/nodes/lmsl-tds-nodes">registry.comfy.org/nodes/lmsl-tds-nodes</a>。</p>
   </div>
 </section>
 
