@@ -24,6 +24,16 @@ pip install tds-core
 
 引擎内核为纯 Python，无第三方运行时依赖（生产环境不需要 torch / comfy）。
 
+## ComfyUI 节点
+
+想在界面上先看到 TDS 在管什么，装桥接包 `LMSL-TDS-ComfyNode` 即可：一个只读探针节点，把显存占用与版位直接输出到工作流，装完拖一个节点就能看。桥接层为 Apache-2.0，只 import 内核、不复制实现，可单独取用。
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/mxh678988/LMSL-TDS-ComfyNode
+# 或在 ComfyUI-Manager 里用 Install via Git URL 填同一地址
+```
+
 ## 最小用法
 
 ```python
