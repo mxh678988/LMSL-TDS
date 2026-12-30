@@ -80,6 +80,7 @@
       <a href="#how">原理</a>
       <a href="#features">特性</a>
       <a href="#install">获取</a>
+      <a href="#nodes">节点</a>
       <a href="#license">许可</a>
       <a href="./docs.html">文档</a>
       <a href="./compare.html">对比</a>
@@ -177,6 +178,33 @@ pip install tds-core
 # 离线校验发布包完整性
 python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3-none-any.whl.sig</code></pre>
     <p class="note">当前内核版本 tds-core 0.4.1（PyPI，0.4.0 因缺 <code>tds.mxh</code> 打包已 yank）。桌面形态「太易·紫梅桌面」版本 1.37.1，以 ComfyUI custom node 方式接入，不改动既有工作流。</p>
+  </div>
+</section>
+
+<section id="nodes">
+  <div class="wrap">
+    <h2>ComfyUI 节点</h2>
+    <p class="lead">不装桌面版也能先在 ComfyUI 里看到 TDS 在管什么：一个只读探针节点，把显存占用和版位直接变成工作流里的输出。</p>
+    <div class="grid">
+      <div class="card">
+        <h3>TDS 状态读取（显存/版位）</h3>
+        <p>输出显存总量与已用量、占用百分比、压力档位，可自定义预算口径；授权信息只出状态与剩余天数，本机路径、序列号、机器指纹不进节点。</p>
+      </div>
+      <div class="card">
+        <h3>装不上也不拖垮宿主</h3>
+        <p>没装 <code>tds-core</code>、CUDA 不可用、读取异常时，节点照常加载并返回可读结果，版位一栏标注不可用，不会让整个 ComfyUI 起不来。</p>
+      </div>
+    </div>
+    <pre><code># 方式一：ComfyUI-Manager → Install via Git URL，填入
+https://github.com/mxh678988/LMSL-TDS-ComfyNode
+
+# 方式二：手动放进 custom_nodes
+cd ComfyUI/custom_nodes
+git clone https://github.com/mxh678988/LMSL-TDS-ComfyNode
+
+# 需要版位信息时再装内核
+pip install tds-core</code></pre>
+    <p class="note">桥接层为 Apache-2.0，只 import 内核不复制实现，可单独取用；节点在菜单里位于 <code>TDS/状态</code> 分类下。</p>
   </div>
 </section>
 
