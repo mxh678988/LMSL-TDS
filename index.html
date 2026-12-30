@@ -61,7 +61,11 @@
   .note{font-size:13px; color:var(--dim); margin-top:14px; padding-left:14px; border-left:2px solid var(--line)}
   footer{padding:44px 0 60px; color:var(--dim); font-size:13.5px}
   footer .wrap{display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap}
-  @media(max-width:640px){
+    .shots { display: grid; gap: 16px; }
+  .shot { margin: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption { padding: 10px 16px; font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); }
+@media(max-width:640px){
     .hero{padding:56px 0 44px}
     .hero h1{font-size:31px}
     .hero .sub{font-size:17px}
@@ -76,6 +80,7 @@
   <div class="wrap">
     <div class="brand">TDS <span>太极调度层</span></div>
     <nav>
+      <a href="#shots">界面</a>
       <a href="#problem">问题</a>
       <a href="#how">原理</a>
       <a href="#features">特性</a>
@@ -103,6 +108,30 @@
   </div>
 </div>
 
+<section id="shots">
+  <div class="wrap">
+    <h2>界面</h2>
+    <p class="lead">下面这些不是设计稿，是从真实运行的宿主服务上逐帧采集的：引擎舱看模型与显存的冷热账本，创作台看语义预判与数据填喂。</p>
+    <div class="shots">
+      <figure class="shot">
+        <img src="./assets/zimei-demo-15s.gif" width="1000" height="625" loading="lazy"
+             alt="太易·紫梅桌面 界面演示：首页 → 引擎舱 → 创作台 → 数据填喂 → 会话库">
+        <figcaption>15 秒走完主要界面：首页 → 引擎舱 → 创作台 → 数据填喂 → 会话库；1000×625，10fps，深色主题</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="./assets/zimei-models-kb.gif" width="1000" height="625" loading="lazy"
+             alt="首页模型与知识库面板展开与收起">
+        <figcaption>首页折角：模型与知识库面板展开、收起，看当前接入的权重与知识库清单</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="./assets/zimei-engine-panel.png" width="2560" height="1600" loading="lazy"
+             alt="太易·紫梅引擎舱面板 2x 静态图">
+        <figcaption>引擎舱面板 2x 静态图（1280×800 视口 @2x）：总体进化与 IP 进化页签、显存与版位账本</figcaption>
+      </figure>
+    </div>
+    <p class="note">动图采自 1280×800 视口的真实界面，逐帧截图后用 ffmpeg 合成；界面里出现的本机路径与序列号按授权脱敏口径处理，不进节点输出。</p>
+  </div>
+</section>
 <section id="problem">
   <div class="wrap">
     <h2>显存不够的时候，主流做法是「等着失败」</h2>
