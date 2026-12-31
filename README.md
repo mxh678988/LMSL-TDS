@@ -9,6 +9,10 @@
 
 当前发布：`tds-core 0.4.1`，PyPI 与 GitHub 双渠道同步。
 
+- **官网与演示**：<https://mxh678988.github.io/LMSL-TDS/>
+- **60 秒完整演示**：[zimei-demo-60s-v1.0.mp4](https://mxh678988.github.io/LMSL-TDS/assets/zimei-demo-60s-v1.0.mp4)（1280×800，逐帧采自真实运行界面）
+- **ComfyUI 一键安装**：[Comfy Registry · lmsl-tds-nodes](https://registry.comfy.org/nodes/lmsl-tds-nodes)（Manager 里搜 `TDS`，装 `0.1.0`，依赖 `tds-core>=0.4.1`）
+
 ## 它解决什么问题
 
 显存不够时，主流框架的选择往往是「装不下就 OOM」。但显存只是存储层级里最贵的一层，下面还有内存和本地 SSD，
