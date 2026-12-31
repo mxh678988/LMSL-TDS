@@ -64,6 +64,7 @@
     .shots { display: grid; gap: 16px; }
   .shot { margin: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .shot img { display: block; width: 100%; height: auto; }
+  .shot video { display: block; width: 100%; height: auto; background: #0b0b0c; }
   .shot figcaption { padding: 10px 16px; font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); }
 @media(max-width:640px){
     .hero{padding:56px 0 44px}
@@ -113,6 +114,13 @@
     <h2>界面</h2>
     <p class="lead">下面这些不是设计稿，是从真实运行的宿主服务上逐帧采集的：引擎舱看模型与显存的冷热账本，创作台看语义预判与数据填喂。</p>
     <div class="shots">
+      <figure class="shot">
+        <video src="./assets/zimei-demo-60s-v1.0.mp4" width="1280" height="800" controls preload="metadata" playsinline
+               aria-label="太易·紫梅桌面 60 秒完整演示">
+          你的浏览器不支持内嵌视频，可<a href="./assets/zimei-demo-60s-v1.0.mp4">直接下载 60 秒演示视频</a>。
+        </video>
+        <figcaption>60 秒完整演示（1280×800，5fps，H.264）：首页 → 模型与知识库折角 → 引擎舱账本与显存占用 → 创作台 → 数据填喂 → 大模型量化 → 会话库；11 段分镜全部逐帧取自真实运行的宿主界面，未拼接、未构造数据</figcaption>
+      </figure>
       <figure class="shot">
         <img src="./assets/zimei-demo-15s.gif" width="1000" height="625" loading="lazy"
              alt="太易·紫梅桌面 界面演示：首页 → 引擎舱 → 创作台 → 数据填喂 → 会话库">
