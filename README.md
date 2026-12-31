@@ -7,6 +7,8 @@
 [![License](https://img.shields.io/badge/license-layered%20%2F%20commercial-orange)](NOTICE.md)
 [![Release](https://img.shields.io/badge/release-v0.4.1-blue)](https://github.com/mxh678988/LMSL-TDS/releases)
 
+[![太易 · 紫梅桌面 界面：紫梅卦象盘与显存水位账本](https://mxh678988.github.io/LMSL-TDS/assets/zimei-share-1200x630.png)](https://mxh678988.github.io/LMSL-TDS/)
+
 当前发布：`tds-core 0.4.1`，PyPI 与 GitHub 双渠道同步。
 
 - **官网与演示**：<https://mxh678988.github.io/LMSL-TDS/>
