@@ -127,6 +127,7 @@
       <a href="#how">原理</a>
       <a href="#features">特性</a>
       <a href="#install">获取</a>
+      <a href="#beta">内测</a>
       <a href="#nodes">节点</a>
       <a href="#license">许可</a>
       <a href="./docs.html">文档</a>
@@ -143,6 +144,7 @@
     <pre><code>pip install tds-core</code></pre>
     <div class="cta">
       <a class="btn primary" href="#install">开始使用</a>
+      <a class="btn ghost" href="#beta">桌面版内测</a>
       <a class="btn ghost" href="https://registry.comfy.org/nodes/lmsl-tds-nodes">ComfyUI 一键安装</a>
       <a class="btn ghost" href="https://pypi.org/project/tds-core/">PyPI 页面</a>
       <a class="btn ghost" href="#license">许可与版位</a>
@@ -250,13 +252,45 @@
 <section id="install">
   <div class="wrap">
     <h2>获取</h2>
-    <p class="lead">内核以 Python 包形式分发，桌面控制台随 ComfyUI custom node 部署。</p>
+    <p class="lead">内核以 Python 包形式分发；桌面形态是独立程序，可选接入 ComfyUI。</p>
     <pre><code># 安装内核
 pip install tds-core
 
 # 离线校验发布包完整性
 python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3-none-any.whl.sig</code></pre>
-    <p class="note">当前内核版本 tds-core 0.4.1（PyPI，0.4.0 因缺 <code>tds.mxh</code> 打包已 yank）。桌面形态「太易·紫梅桌面」版本 1.37.1，以 ComfyUI custom node 方式接入，不改动既有工作流。</p>
+    <p class="note">当前内核版本 tds-core 0.4.1（PyPI，0.4.0 因缺 <code>tds.mxh</code> 打包已 yank）。桌面形态「太易·紫梅桌面」版本 1.37.1，以 ComfyUI custom node 方式可选接入，不改动既有工作流。</p>
+  </div>
+</section>
+
+<section id="beta">
+  <div class="wrap">
+    <h2>桌面版内测</h2>
+    <p class="lead">「太易·紫梅桌面」是同一套内核包上图形壳：中文界面、引擎舱与创作台、一键诊断、版本回退。当前正在 Microsoft Store 认证流程中，还没有可下载的商店链接；认证通过前，以邮件申请方式发放便携版内测包。</p>
+    <div class="grid">
+      <div class="card">
+        <h3>怎么申请</h3>
+        <p>发邮件到
+          <a href="mailto:mxh6789@live.cn?subject=TDS%20%E6%A1%8C%E9%9D%A2%E7%89%88%E5%86%85%E6%B5%8B%E7%94%B3%E8%AF%B7">mxh6789@live.cn</a>，
+          主题写「TDS 桌面版内测申请」，正文附三项：显卡型号与显存、Windows 版本、你目前卡在哪一步。
+          这些信息只用于判断适配与归集问题，不转作他用。</p>
+      </div>
+      <div class="card">
+        <h3>会拿到什么</h3>
+        <p>便携版压缩包约 27 MB（当前内测包 v0.4.1），免安装、解压即用，随包附内测须知与 SHA-256 校验清单。
+          下载后先核对哈希，对不上就不要运行——这个包本身带自有数字签名，验签和校验是两道独立检查。</p>
+      </div>
+      <div class="card">
+        <h3>包里不含什么</h3>
+        <p>不含 ComfyUI 本体，也不含任何模型权重。它可以 custom node 方式接入你已有的 ComfyUI，
+          接入是可选的：读不到 ComfyUI 就自动降级，不影响既有工作流运行。</p>
+      </div>
+      <div class="card">
+        <h3>内测的性质</h3>
+        <p>内测期免费，功能随版本变动。有问题回邮件即可，会人工回复。
+          这是便携版，不走商店更新通道，换版本需要重新换包。</p>
+      </div>
+    </div>
+    <p class="note">商店认证进度以 Microsoft Store 产品页为准；在拿到商店链接之前，这里不提供任何商店入口。</p>
   </div>
 </section>
 
