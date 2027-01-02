@@ -235,7 +235,7 @@
       </div>
       <div class="card">
         <h3>发布包可验签</h3>
-        <p>每个发布物配 Ed25519 签名与全量 SHA256，公钥指纹公开，可离线校验完整性。</p>
+        <p>SDK 发布物（wheel）与授权文件配 Ed25519 签名与全量 SHA256，公钥指纹公开，可离线校验完整性。</p>
       </div>
       <div class="card">
         <h3>分层许可</h3>
@@ -277,7 +277,7 @@ python -m tds.security.verify tds_core-0.4.1-py3-none-any.whl tds_core-0.4.1-py3
       <div class="card">
         <h3>会拿到什么</h3>
         <p>便携版压缩包约 27 MB（当前内测包 v0.4.1），免安装、解压即用，随包附内测须知与 SHA-256 校验清单。
-          下载后先核对哈希，对不上就不要运行——这个包本身带自有数字签名，验签和校验是两道独立检查。</p>
+          下载后先核对哈希，对不上就不要运行。便携版内测包只提供 SHA-256 清单、<strong>未做代码签名</strong>，首次运行可能被 SmartScreen 拦，处理方式见随包内测须知；SDK 发布物（wheel）另附 Ed25519 签名，那是另一类发布物，两者不要混为一谈。</p>
       </div>
       <div class="card">
         <h3>包里不含什么</h3>
